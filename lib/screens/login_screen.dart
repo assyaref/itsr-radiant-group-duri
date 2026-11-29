@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../constants/app_constants.dart';
 import '../constants/app_theme.dart';
 import '../providers/auth_provider.dart';
 import '../utils/error_messages.dart';
@@ -336,8 +337,12 @@ class _BrandHeader extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      if (!compact) ...[
-        Container(
+      Image.asset(
+        AppConstants.logoAsset,
+        height: compact ? 52 : 72,
+        fit: BoxFit.contain,
+        semanticLabel: 'Logo ITSR',
+        errorBuilder: (_, _, _) => Container(
           width: 48,
           height: 48,
           decoration: const BoxDecoration(
@@ -346,8 +351,8 @@ class _BrandHeader extends StatelessWidget {
           ),
           child: const Icon(Icons.headset_mic, color: Colors.white, size: 26),
         ),
-        const SizedBox(height: 10),
-      ],
+      ),
+      const SizedBox(height: 10),
       Text(
         'IT Support & Service Request',
         textAlign: TextAlign.center,
