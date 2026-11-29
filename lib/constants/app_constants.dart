@@ -4,6 +4,7 @@ class AppConstants {
   static const String appName = 'ITSR Radiant Group Duri';
   static const String appTagline = 'Report. Track. Resolve.';
   static const String appShortName = 'ITSR';
+  static const String logoAsset = 'assets/images/itsr_logo.png';
 
   // Environment configuration - passed at build time using --dart-define.
   // Only the PUBLIC (publishable/anon) key may ever be supplied here.

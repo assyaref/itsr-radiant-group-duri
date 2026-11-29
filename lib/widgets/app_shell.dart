@@ -359,15 +359,14 @@ class _Brand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The ITSR logo is navy/blue, so it sits on a white tile to stay legible
+    // on the dark sidebar.
     final logo = Container(
-      width: 40,
-      height: 40,
+      width: collapsed ? 48 : 64,
+      height: 42,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppTheme.primary, Color(0xFF3B82F6)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
@@ -377,7 +376,16 @@ class _Brand extends StatelessWidget {
           ),
         ],
       ),
-      child: const Icon(Icons.support_agent, color: Colors.white, size: 22),
+      child: Image.asset(
+        AppConstants.logoAsset,
+        fit: BoxFit.contain,
+        semanticLabel: 'Logo ITSR',
+        errorBuilder: (_, _, _) => const Icon(
+          Icons.support_agent,
+          color: AppTheme.primary,
+          size: 22,
+        ),
+      ),
     );
 
     final toggle = onToggle == null
