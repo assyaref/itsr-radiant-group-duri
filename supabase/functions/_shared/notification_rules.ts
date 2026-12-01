@@ -91,7 +91,11 @@ export function buildEmail(ctx: EventContext, settings: Settings): Email | null 
   // (except a new-ticket confirmation, which goes to IT, not the reporter).
   if (actor?.email) to = to.filter((e) => e !== actor.email.toLowerCase());
 
-  const cc = clean([group, manager]).filter((e) => !to.includes(e));
+  // New comments go only to the other party in the conversation — no CC to
+  // the IT group or manager mailbox.
+  const cc = ctx.event === "comment_added"
+    ? []
+    : clean([group, manager]).filter((e) => !to.includes(e));
   if (to.length === 0 && cc.length === 0) return null;
   if (to.length === 0) { to = [cc.shift()!]; }
 

@@ -75,6 +75,12 @@ Deno.test("comment by reporter -> assignee; by tech -> reporter", () => {
   assertEquals(buildEmail(ctx({ event: "comment_added", actor: tech, ticket: t2, comment: { content: "hi" } }), settings)!.to, ["rina@example.test"]);
 });
 
+Deno.test("new comment is not CC'd to group or manager", () => {
+  const t2 = { ...ticket, assignee: tech };
+  assertEquals(buildEmail(ctx({ event: "comment_added", actor: reporter, ticket: t2, comment: { content: "hi" } }), settings)!.cc, []);
+  assertEquals(buildEmail(ctx({ event: "comment_added", actor: tech, ticket: t2, comment: { content: "hi" } }), settings)!.cc, []);
+});
+
 Deno.test("no configured addresses and no recipients -> null (nothing invented)", () => {
   const none: Settings = { it_support_group_email: null, manager_email: null, app_base_url: null };
   assertEquals(buildEmail(ctx({ activeItStaff: [] }), none), null);

@@ -46,7 +46,7 @@ Press **Submit ticket**. You get a ticket number (e.g. `ITSR-00012`) and IT Supp
 ## For Administrators
 - **Users**: add employees and IT staff (employee number, name, email, department, role, initial password). You can also edit details or roles, reset passwords, and deactivate people who leave. Deactivated users lose access immediately; their tickets are kept. You cannot remove your own administrator role, and at least one administrator must remain.
 - **Categories**: add, rename or deactivate categories. Categories are never deleted, so existing tickets keep them.
-- **Settings**: the IT Support group email and manager email are CC'd on notifications. Also set the application URL used for links in emails, and turn email on or off.
+- **Settings**: the IT Support group email and manager email are CC'd on notifications (except new comments, which go only to the other party). Also set the application URL used for links in emails, and turn email on or off.
 - Administrators can also do everything IT Support can.
 
 ## Accessibility

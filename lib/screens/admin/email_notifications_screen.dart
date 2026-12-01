@@ -506,7 +506,7 @@ class _EmailNotificationsFormState
             decoration: const InputDecoration(
               labelText: 'IT Support Email',
               hintText: 'name@company-domain',
-              helperText: 'CC recipient for all notifications; fallback when no IT staff are active.',
+              helperText: 'CC recipient for notifications (not new comments); fallback when no IT staff are active.',
             ),
             validator: (v) => Validators.email(v, required: false),
           ),
@@ -518,7 +518,7 @@ class _EmailNotificationsFormState
             decoration: const InputDecoration(
               labelText: 'Manager Email',
               hintText: 'Not configured (NULL)',
-              helperText: 'CC recipient for all notifications. Optional.',
+              helperText: 'CC recipient for notifications (not new comments). Optional.',
             ),
             validator: (v) => Validators.email(v, required: false),
           ),
