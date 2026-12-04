@@ -143,6 +143,13 @@ class DashboardScreen extends ConsumerWidget {
                                 color: AppTheme.getStatusColor('resolved'),
                                 onTap: () => context.go('/tickets'),
                               ),
+                              _StatCard(
+                                label: 'Closed',
+                                value: s.closed,
+                                icon: Icons.lock_outline,
+                                color: AppTheme.getStatusColor('closed'),
+                                onTap: () => context.go('/tickets'),
+                              ),
                             ],
                           ),
                         );
@@ -527,6 +534,15 @@ class _StatsSection extends ConsumerWidget {
             colors: const [Color(0xFF10B981), Color(0xFF14B8A6)],
             onTap: onTap,
           ),
+          _KpiCard(
+            label: 'Closed',
+            caption: 'Ditutup',
+            value: s.closed,
+            share: s.closed / total,
+            icon: Icons.lock_rounded,
+            colors: const [Color(0xFF64748B), Color(0xFF475569)],
+            onTap: onTap,
+          ),
         ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -534,7 +550,7 @@ class _StatsSection extends ConsumerWidget {
             LayoutBuilder(
               builder: (context, c) {
                 final cols = c.maxWidth >= 1000
-                    ? 5
+                    ? 6
                     : c.maxWidth >= 640
                     ? 3
                     : 2;
@@ -1189,7 +1205,11 @@ class _StatGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
-      final cols = c.maxWidth >= 700 ? 4 : 2;
+      final cols = c.maxWidth >= 900
+          ? 5
+          : c.maxWidth >= 560
+          ? 3
+          : 2;
       const gap = 12.0;
       final w = (c.maxWidth - gap * (cols - 1)) / cols;
       return Wrap(
