@@ -92,7 +92,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
     final summary = async.valueOrNull;
 
     return Scaffold(
-      backgroundColor: EColors.page,
+      backgroundColor: context.ec.page,
       appBar: EHeader(
         title: 'Ringkasan Tiket',
         onBack: () => goBack(context),
@@ -108,7 +108,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
                   height: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(Icons.picture_as_pdf_outlined, color: EColors.red),
+              : Icon(Icons.picture_as_pdf_outlined, color: context.ec.red),
         ),
       ),
       body: ListView(
@@ -139,7 +139,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
           Text(
             '${Fmt.date(_period.from)} – ${Fmt.date(_period.to.subtract(const Duration(days: 1)))}'
             ' · ${(user?.isStaff ?? false) ? 'semua tiket' : 'tiket Anda'}',
-            style: const TextStyle(color: EColors.muted, fontSize: 12.5),
+            style: TextStyle(color: context.ec.muted, fontSize: 12.5),
           ),
           const SizedBox(height: 12),
           async.when(
@@ -179,11 +179,21 @@ class _SummaryBody extends StatelessWidget {
         'Total Tiket',
         '${s.total}',
         Icons.confirmation_number_rounded,
-        EColors.blue,
+        context.ec.blue,
       ),
-      ('Menunggu', '${s.waiting}', Icons.hourglass_top_rounded, EColors.purple),
-      ('Diproses', '${s.inProgress}', Icons.autorenew_rounded, EColors.amber),
-      ('Selesai', '${s.done}', Icons.check_rounded, EColors.green),
+      (
+        'Menunggu',
+        '${s.waiting}',
+        Icons.hourglass_top_rounded,
+        context.ec.purple,
+      ),
+      (
+        'Diproses',
+        '${s.inProgress}',
+        Icons.autorenew_rounded,
+        context.ec.amber,
+      ),
+      ('Selesai', '${s.done}', Icons.check_rounded, context.ec.green),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -223,19 +233,19 @@ class _SummaryBody extends StatelessWidget {
                         children: [
                           Text(
                             value,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w800,
-                              color: EColors.ink,
+                              color: context.ec.ink,
                             ),
                           ),
                           Text(
                             label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: EColors.muted,
+                              color: context.ec.muted,
                             ),
                           ),
                         ],
@@ -250,23 +260,23 @@ class _SummaryBody extends StatelessWidget {
         ECard(
           child: Row(
             children: [
-              const Icon(Icons.timer_outlined, color: EColors.blue),
+              Icon(Icons.timer_outlined, color: context.ec.blue),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Rata-rata waktu penyelesaian',
-                      style: TextStyle(fontSize: 12, color: EColors.muted),
+                      style: TextStyle(fontSize: 12, color: context.ec.muted),
                     ),
                     Text(
                       TicketSummary.formatDuration(s.averageResolution),
                       key: const Key('avg_resolution'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: EColors.ink,
+                        color: context.ec.ink,
                       ),
                     ),
                   ],
@@ -275,16 +285,16 @@ class _SummaryBody extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Text(
+                  Text(
                     'Tingkat selesai',
-                    style: TextStyle(fontSize: 12, color: EColors.muted),
+                    style: TextStyle(fontSize: 12, color: context.ec.muted),
                   ),
                   Text(
                     '${(s.completionRate * 100).round()}%',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: EColors.green,
+                      color: context.ec.green,
                     ),
                   ),
                 ],
@@ -315,7 +325,7 @@ class _SummaryBody extends StatelessWidget {
               (
                 Fmt.priority(e.key),
                 e.value,
-                EColors.priority(e.key),
+                context.ec.priority(e.key),
                 Icons.error_rounded,
               ),
           ],
@@ -326,10 +336,10 @@ class _SummaryBody extends StatelessWidget {
             Expanded(
               child: Text(
                 'Daftar Tiket (${s.total})',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: EColors.ink,
+                  color: context.ec.ink,
                 ),
               ),
             ),
@@ -337,11 +347,11 @@ class _SummaryBody extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         if (s.tickets.isEmpty)
-          const ECard(
+          ECard(
             child: Text(
               'Tidak ada tiket pada periode ini.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: EColors.muted),
+              style: TextStyle(color: context.ec.muted),
             ),
           )
         else
@@ -355,7 +365,7 @@ class _SummaryBody extends StatelessWidget {
             child: Text(
               '+${s.tickets.length - 50} tiket lainnya tercantum di PDF.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: EColors.muted, fontSize: 12.5),
+              style: TextStyle(color: context.ec.muted, fontSize: 12.5),
             ),
           ),
         const SizedBox(height: 8),
@@ -388,15 +398,15 @@ class _Breakdown extends StatelessWidget {
       children: [
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,
-            color: EColors.ink,
+            color: context.ec.ink,
           ),
         ),
         const SizedBox(height: 10),
         if (rows.isEmpty || total == 0)
-          const Text('Belum ada data.', style: TextStyle(color: EColors.muted)),
+          Text('Belum ada data.', style: TextStyle(color: context.ec.muted)),
         if (total > 0)
           for (final (label, count, color, icon) in rows)
             Padding(
@@ -411,7 +421,7 @@ class _Breakdown extends StatelessWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: EColors.text),
+                      style: TextStyle(color: context.ec.text),
                     ),
                   ),
                   Expanded(
@@ -421,7 +431,7 @@ class _Breakdown extends StatelessWidget {
                         value: count / total,
                         minHeight: 8,
                         color: color,
-                        backgroundColor: const Color(0xFFF1F5F9),
+                        backgroundColor: context.ec.inset,
                       ),
                     ),
                   ),
@@ -431,9 +441,9 @@ class _Breakdown extends StatelessWidget {
                     child: Text(
                       '$count',
                       textAlign: TextAlign.right,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: EColors.ink,
+                        color: context.ec.ink,
                       ),
                     ),
                   ),
@@ -454,16 +464,16 @@ class SummaryEntryTile extends StatelessWidget {
     padding: EdgeInsets.zero,
     child: ListTile(
       key: const Key('open_summary'),
-      leading: const Icon(
+      leading: Icon(
         Icons.insert_chart_outlined_rounded,
-        color: EColors.blue,
+        color: context.ec.blue,
       ),
       title: const Text(
         'Ringkasan Tiket',
         style: TextStyle(fontWeight: FontWeight.w600),
       ),
       subtitle: const Text('Statistik & export PDF'),
-      trailing: const Icon(Icons.chevron_right, color: EColors.grey),
+      trailing: Icon(Icons.chevron_right, color: context.ec.grey),
       onTap: () => context.push('/summary'),
     ),
   );

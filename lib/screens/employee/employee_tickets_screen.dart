@@ -141,6 +141,7 @@ class _EmployeeTicketsScreenState extends ConsumerState<EmployeeTicketsScreen> {
                         onChanged: _onSearch,
                         textInputAction: TextInputAction.search,
                         decoration: eInput(
+                          context,
                           hint: 'Cari tiket, judul, atau kategori...',
                           prefix: const Icon(
                             Icons.search,

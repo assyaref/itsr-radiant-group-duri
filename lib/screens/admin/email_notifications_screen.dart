@@ -1,3 +1,5 @@
+import '../../constants/command_theme.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -322,7 +324,7 @@ class _EmailNotificationsFormState
           Text(
             'Outgoing mail server settings. The SMTP password is stored '
             'server-side encrypted and is never shown again after saving.',
-            style: TextStyle(color: Colors.grey[600]),
+            style: TextStyle(color: context.pal.muted),
           ),
           const SizedBox(height: 16),
           TextFormField(
@@ -496,7 +498,7 @@ class _EmailNotificationsFormState
           Text(
             'Email addresses used for ticket notifications. These are stored '
             'in app_settings and are visible to administrators only.',
-            style: TextStyle(color: Colors.grey[600]),
+            style: TextStyle(color: context.pal.muted),
           ),
           const SizedBox(height: 16),
           TextFormField(
@@ -612,7 +614,7 @@ class _EmailNotificationsFormState
             'Test Connection verifies connectivity and authentication '
             'without sending email. Send Test Email requires explicit '
             'confirmation.',
-            style: TextStyle(color: Colors.grey[600]),
+            style: TextStyle(color: context.pal.muted),
           ),
           const SizedBox(height: 16),
           Wrap(
@@ -695,7 +697,7 @@ class _StatusRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: TextStyle(color: Colors.grey[600], fontSize: 13),
+              style: TextStyle(color: context.pal.muted, fontSize: 13),
             ),
           ),
           const SizedBox(width: 12),

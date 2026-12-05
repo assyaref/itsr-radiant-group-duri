@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../constants/app_constants.dart';
+import '../constants/command_theme.dart';
 import '../models/activity_model.dart';
 import '../models/attachment_model.dart';
 import '../models/comment_model.dart';
@@ -48,12 +49,12 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
       skipLoadingOnRefresh: true,
       skipLoadingOnReload: true,
       loading: () => Scaffold(
-        backgroundColor: EColors.page,
+        backgroundColor: context.ec.page,
         appBar: const EHeader(title: 'Detail Tiket'),
         body: const LoadingView(),
       ),
       error: (e, _) => Scaffold(
-        backgroundColor: EColors.page,
+        backgroundColor: context.ec.page,
         appBar: const EHeader(title: 'Detail Tiket'),
         body: ErrorView(
           error: e,
@@ -62,8 +63,8 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
       ),
       data: (d) {
         if (user == null) {
-          return const Scaffold(
-            backgroundColor: EColors.page,
+          return Scaffold(
+            backgroundColor: context.ec.page,
             appBar: EHeader(title: 'Detail Tiket'),
             body: LoadingView(),
           );
@@ -74,7 +75,7 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
         return GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),
           child: Scaffold(
-            backgroundColor: EColors.page,
+            backgroundColor: context.ec.page,
             appBar: const EHeader(title: 'Detail Tiket'),
             body: FloatingChatLayer(
               open: _chatOpen,
@@ -141,7 +142,7 @@ class _DetailTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.white,
+      color: context.ec.card,
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: Row(
         children: [
@@ -183,7 +184,7 @@ class _DetailTabPill extends StatelessWidget {
     button: true,
     selected: selected,
     child: Material(
-      color: selected ? EColors.blueSoft : const Color(0xFFF1F5F9),
+      color: selected ? context.ec.blueSoft : context.ec.inset,
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
@@ -201,7 +202,7 @@ class _DetailTabPill extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
-                    color: selected ? EColors.blue : EColors.text,
+                    color: selected ? context.ec.blue : context.ec.text,
                   ),
                 ),
               ),
@@ -212,7 +213,7 @@ class _DetailTabPill extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
-                    color: selected ? EColors.blue : EColors.muted,
+                    color: selected ? context.ec.blue : context.ec.muted,
                   ),
                 ),
               ],
@@ -272,12 +273,23 @@ class _SummaryCard extends StatelessWidget {
   final TicketModel ticket;
   final List<ActivityModel> activities;
 
-  (Color bg, Color accent) get _tint => switch (ticket.priority) {
-    'critical' || 'high' => (const Color(0xFFFEF2F2), EColors.red),
-    'medium' => (const Color(0xFFFFFBEB), const Color(0xFFD97706)),
-    'low' => (const Color(0xFFF0FDF4), const Color(0xFF16A34A)),
-    _ => (EColors.blueSoft, EColors.blue),
-  };
+  (Color bg, Color accent) _tint(BuildContext context) {
+    final ec = context.ec;
+    final (Color bg, Color accent) light = switch (ticket.priority) {
+      'critical' ||
+      'high' => (context.ec.soft(const Color(0xFFFEF2F2), CC.red), ec.red),
+      'medium' => (
+        context.ec.soft(const Color(0xFFFFFBEB), CC.amber),
+        ec.pick(const Color(0xFFD97706), CC.amber),
+      ),
+      'low' => (
+        context.ec.soft(const Color(0xFFF0FDF4), CC.green),
+        ec.pick(const Color(0xFF16A34A), CC.green),
+      ),
+      _ => (ec.blueSoft, ec.blue),
+    };
+    return (ec.soft(light.$1, light.$2), light.$2);
+  }
 
   bool get _processedReached {
     if (const [
@@ -323,7 +335,7 @@ class _SummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = ticket;
-    final (bg, accent) = _tint;
+    final (bg, accent) = _tint(context);
     final processed = _processedReached;
     final processedAt = _processedAt;
     final finishedAt = _finishedAt;
@@ -356,20 +368,20 @@ class _SummaryCard extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 t.subject,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w800,
-                  color: EColors.ink,
+                  color: context.ec.ink,
                   height: 1.25,
                 ),
               ),
               const SizedBox(height: 8),
               Text(
                 t.description,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
                   height: 1.5,
-                  color: EColors.text,
+                  color: context.ec.text,
                 ),
               ),
               const SizedBox(height: 14),
@@ -382,26 +394,26 @@ class _SummaryCard extends StatelessWidget {
                     label: 'Dibuat',
                     time: t.createdAt,
                     done: true,
-                    accent: EColors.blue,
+                    accent: context.ec.blue,
                   ),
-                  _TimelineConnector(done: processed, accent: EColors.blue),
+                  _TimelineConnector(done: processed, accent: context.ec.blue),
                   _TimelineStep(
                     icon: Icons.build_outlined,
                     label: 'Diproses',
                     time: processed ? processedAt : null,
                     done: processed,
-                    accent: EColors.blue,
+                    accent: context.ec.blue,
                   ),
                   _TimelineConnector(
                     done: finishedAt != null,
-                    accent: EColors.green,
+                    accent: context.ec.green,
                   ),
                   _TimelineStep(
                     icon: Icons.check_rounded,
                     label: 'Selesai',
                     time: finishedAt,
                     done: finishedAt != null,
-                    accent: EColors.green,
+                    accent: context.ec.green,
                   ),
                 ],
               ),
@@ -439,15 +451,17 @@ class _TimelineStep extends StatelessWidget {
             height: 34,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: done ? accent : const Color(0xFFE2E8F0),
+              color: done ? accent : context.ec.line,
               border: Border.all(
-                color: done ? accent : const Color(0xFFCBD5E1),
+                color: done
+                    ? accent
+                    : context.ec.pick(const Color(0xFFCBD5E1), CC.lineStrong),
               ),
             ),
             child: Icon(
               icon,
               size: 17,
-              color: done ? Colors.white : EColors.muted,
+              color: done ? Colors.white : context.ec.muted,
             ),
           ),
           const SizedBox(height: 6),
@@ -456,14 +470,14 @@ class _TimelineStep extends StatelessWidget {
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              color: done ? EColors.ink : EColors.muted,
+              color: done ? context.ec.ink : context.ec.muted,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             time == null ? '—' : Fmt.dateTime(time!),
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 10, color: EColors.muted),
+            style: TextStyle(fontSize: 10, color: context.ec.muted),
           ),
         ],
       ),
@@ -481,10 +495,7 @@ class _TimelineConnector extends StatelessWidget {
     return Padding(
       // Align with the circle centers (icon is 34 tall, label sits below).
       padding: const EdgeInsets.only(bottom: 30),
-      child: Container(
-        height: 2,
-        color: done ? accent : const Color(0xFFE2E8F0),
-      ),
+      child: Container(height: 2, color: done ? accent : context.ec.line),
     );
   }
 }
@@ -511,12 +522,12 @@ class _InfoCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Informasi',
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w800,
-              color: EColors.ink,
+              color: context.ec.ink,
             ),
           ),
           const SizedBox(height: 12),
@@ -535,7 +546,7 @@ class _InfoCard extends StatelessWidget {
                   icon: Icons.flag_outlined,
                   label: 'Prioritas',
                   value: Fmt.priority(t.priority),
-                  valueColor: EColors.priority(t.priority),
+                  valueColor: context.ec.priority(t.priority),
                 ),
               ),
             ],
@@ -551,19 +562,16 @@ class _InfoCard extends StatelessWidget {
                     width: 108,
                     child: Text(
                       label,
-                      style: const TextStyle(
-                        color: EColors.muted,
-                        fontSize: 12.5,
-                      ),
+                      style: TextStyle(color: context.ec.muted, fontSize: 12.5),
                     ),
                   ),
                   Expanded(
                     child: Text(
                       value,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 13,
-                        color: EColors.ink,
+                        color: context.ec.ink,
                       ),
                     ),
                   ),
@@ -576,18 +584,23 @@ class _InfoCard extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF0FDF4),
+                color: context.ec.soft(const Color(0xFFF0FDF4), CC.green),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF86EFAC)),
+                border: Border.all(
+                  color: context.ec.pick(const Color(0xFF86EFAC), CC.greenLine),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Resolusi',
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF15803D),
+                      color: context.ec.pick(
+                        const Color(0xFF15803D),
+                        CC.greenSoft,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -619,13 +632,13 @@ class _InfoTile extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
-      color: const Color(0xFFF8FAFC),
+      color: context.ec.pick(const Color(0xFFF8FAFC), CC.sidebar),
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: EColors.line),
+      border: Border.all(color: context.ec.line),
     ),
     child: Row(
       children: [
-        Icon(icon, size: 18, color: EColors.muted),
+        Icon(icon, size: 18, color: context.ec.muted),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -634,7 +647,7 @@ class _InfoTile extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(fontSize: 11, color: EColors.muted),
+                style: TextStyle(fontSize: 11, color: context.ec.muted),
               ),
               const SizedBox(height: 2),
               Text(
@@ -644,7 +657,7 @@ class _InfoTile extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: valueColor ?? EColors.ink,
+                  color: valueColor ?? context.ec.ink,
                 ),
               ),
             ],
@@ -716,19 +729,24 @@ class _DeleteTicketCardState extends ConsumerState<_DeleteTicketCard> {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: const Color(0xFFFEF2F2),
+      color: context.ec.soft(const Color(0xFFFEF2F2), CC.red),
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: const Color(0xFFFECACA)),
+      border: Border.all(
+        color: context.ec.pick(const Color(0xFFFECACA), CC.redLine),
+      ),
     ),
     child: Row(
       children: [
-        const Icon(Icons.shield_outlined, color: Color(0xFFDC2626)),
+        Icon(
+          Icons.shield_outlined,
+          color: context.ec.pick(const Color(0xFFDC2626), CC.red),
+        ),
         const SizedBox(width: 10),
-        const Expanded(
+        Expanded(
           child: Text(
             'Super Admin · hapus tiket ini secara permanen',
             style: TextStyle(
-              color: Color(0xFF991B1B),
+              color: context.ec.pick(const Color(0xFF991B1B), CC.redSoft),
               fontWeight: FontWeight.w600,
               fontSize: 13,
             ),
@@ -738,7 +756,7 @@ class _DeleteTicketCardState extends ConsumerState<_DeleteTicketCard> {
         FilledButton.icon(
           key: const Key('delete_ticket_button'),
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFFDC2626),
+            backgroundColor: context.ec.pick(const Color(0xFFDC2626), CC.red),
           ),
           onPressed: _busy ? null : _delete,
           icon: _busy
@@ -877,14 +895,14 @@ class _StaffActionsState extends ConsumerState<_StaffActions>
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Aksi IT Support',
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
-                    color: EColors.ink,
+                    color: context.ec.ink,
                   ),
                 ),
               ),
@@ -1030,7 +1048,7 @@ class _ReporterActionsState extends ConsumerState<_ReporterActions>
     }
 
     return ECard(
-      color: EColors.blueSoft,
+      color: context.ec.blueSoft,
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1038,7 +1056,7 @@ class _ReporterActionsState extends ConsumerState<_ReporterActions>
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.info_outline, color: EColors.blue),
+              Icon(Icons.info_outline, color: context.ec.blue),
               const SizedBox(width: 8),
               Expanded(child: Text(message)),
             ],
@@ -1272,11 +1290,14 @@ class _CommentsTabState extends ConsumerState<_CommentsTab> with _ActionRunner {
       children: [
         Expanded(
           child: DecoratedBox(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0xFFEFF4FF), EColors.page],
+                colors: [
+                  context.ec.pick(const Color(0xFFEFF4FF), CC.bg),
+                  context.ec.page,
+                ],
               ),
             ),
             child: events.isEmpty
@@ -1295,7 +1316,7 @@ class _CommentsTabState extends ConsumerState<_CommentsTab> with _ActionRunner {
             margin: EdgeInsets.zero,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: EColors.line),
+              side: BorderSide(color: context.ec.line),
             ),
             child: Padding(
               padding: const EdgeInsets.all(10),
@@ -1320,7 +1341,7 @@ class _CommentsTabState extends ConsumerState<_CommentsTab> with _ActionRunner {
                                 : 'Tambah detail atau balas (Ctrl+V untuk tempel gambar)',
                             counterText: '',
                             filled: true,
-                            fillColor: EColors.page,
+                            fillColor: context.ec.page,
                             isDense: true,
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 14,
@@ -1354,7 +1375,7 @@ class _CommentsTabState extends ConsumerState<_CommentsTab> with _ActionRunner {
                       ),
                       const SizedBox(width: 4),
                       Material(
-                        color: EColors.blue,
+                        color: context.ec.blue,
                         shape: const CircleBorder(),
                         child: IconButton(
                           key: const Key('post_comment_button'),
@@ -1392,26 +1413,26 @@ class _CommentsTabState extends ConsumerState<_CommentsTab> with _ActionRunner {
                                 width: 48,
                                 height: 48,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => const Icon(
+                                errorBuilder: (_, _, _) => Icon(
                                   Icons.image,
                                   size: 16,
-                                  color: EColors.blue,
+                                  color: context.ec.blue,
                                 ),
                               ),
                             )
                           else
-                            const Icon(
+                            Icon(
                               Icons.insert_drive_file,
                               size: 16,
-                              color: EColors.blue,
+                              color: context.ec.blue,
                             ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               _pickedFileName!,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: EColors.blue,
+                                color: context.ec.blue,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1423,10 +1444,10 @@ class _CommentsTabState extends ConsumerState<_CommentsTab> with _ActionRunner {
                               _pickedMimeType = null;
                               _pickedBytes = null;
                             }),
-                            child: const Icon(
+                            child: Icon(
                               Icons.close,
                               size: 18,
-                              color: EColors.muted,
+                              color: context.ec.muted,
                             ),
                           ),
                         ],
@@ -1463,7 +1484,7 @@ class _ActivityItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = activityColor(a.action);
+    final color = context.pal.tone(activityColor(a.action));
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Center(
@@ -1472,7 +1493,7 @@ class _ActivityItem extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.9),
+              color: context.ec.card.withValues(alpha: 0.9),
               borderRadius: BorderRadius.circular(999),
               border: Border.all(color: color.withValues(alpha: 0.28)),
             ),
@@ -1495,9 +1516,9 @@ class _ActivityItem extends StatelessWidget {
                       children: [
                         TextSpan(
                           text: describeActivity(a),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: EColors.ink,
+                            color: context.ec.ink,
                           ),
                         ),
                         if (a.note != null && a.note!.isNotEmpty)
@@ -1507,14 +1528,14 @@ class _ActivityItem extends StatelessWidget {
                           ),
                         TextSpan(
                           text: '  ${Fmt.time(a.createdAt)}',
-                          style: const TextStyle(
-                            color: EColors.muted,
+                          style: TextStyle(
+                            color: context.ec.muted,
                             fontSize: 10.5,
                           ),
                         ),
                       ],
                     ),
-                    style: const TextStyle(fontSize: 11.5, color: EColors.text),
+                    style: TextStyle(fontSize: 11.5, color: context.ec.text),
                   ),
                 ),
               ],
@@ -1543,25 +1564,25 @@ class _DayChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         children: [
-          const Expanded(child: Divider(color: EColors.line)),
+          Expanded(child: Divider(color: context.ec.line)),
           Container(
             margin: const EdgeInsets.symmetric(horizontal: 10),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xFFE0E7FF),
+              color: context.ec.soft(const Color(0xFFE0E7FF), CC.violet),
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF3730A3),
+                color: context.ec.pick(const Color(0xFF3730A3), CC.violet),
                 letterSpacing: 0.2,
               ),
             ),
           ),
-          const Expanded(child: Divider(color: EColors.line)),
+          Expanded(child: Divider(color: context.ec.line)),
         ],
       ),
     );
@@ -1581,9 +1602,9 @@ class _EmptyChat extends StatelessWidget {
           Container(
             width: 64,
             height: 64,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [EColors.blue, Color(0xFF7C3AED)],
+                colors: [context.ec.blue, Color(0xFF7C3AED)],
               ),
               shape: BoxShape.circle,
             ),
@@ -1594,14 +1615,17 @@ class _EmptyChat extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Belum ada percakapan',
-            style: TextStyle(fontWeight: FontWeight.w700, color: EColors.ink),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: context.ec.ink,
+            ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Mulai diskusi dengan mengirim pesan di bawah.',
-            style: TextStyle(color: EColors.muted, fontSize: 12.5),
+            style: TextStyle(color: context.ec.muted, fontSize: 12.5),
           ),
         ],
       ),
@@ -1658,10 +1682,10 @@ class _CommentItem extends StatelessWidget {
     const r = Radius.circular(18);
     const tail = Radius.circular(4);
 
-    final textColor = right ? Colors.white : EColors.text;
+    final textColor = right ? Colors.white : context.ec.text;
     final metaColor = right
         ? Colors.white.withValues(alpha: 0.8)
-        : EColors.muted;
+        : context.ec.muted;
 
     final bubble = Container(
       padding: file != null && file.isImage
@@ -1672,8 +1696,8 @@ class _CommentItem extends StatelessWidget {
         color: right
             ? null
             : internal
-            ? const Color(0xFFFFFBEB)
-            : Colors.white,
+            ? context.ec.soft(const Color(0xFFFFFBEB), CC.amber)
+            : context.ec.card,
         borderRadius: BorderRadius.only(
           topLeft: r,
           topRight: r,
@@ -1683,7 +1707,12 @@ class _CommentItem extends StatelessWidget {
         border: right
             ? null
             : Border.all(
-                color: internal ? const Color(0xFFFCD34D) : EColors.line,
+                color: internal
+                    ? context.ec.pick(
+                        const Color(0xFFFCD34D),
+                        const Color(0x66F5B83D),
+                      )
+                    : context.ec.line,
               ),
         boxShadow: [
           BoxShadow(
@@ -1706,22 +1735,25 @@ class _CommentItem extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
+                  color: context.ec.soft(const Color(0xFFFEF3C7), CC.amber),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
                       Icons.lock_rounded,
                       size: 10,
-                      color: Color(0xFFB45309),
+                      color: context.ec.pick(const Color(0xFFB45309), CC.amber),
                     ),
                     SizedBox(width: 4),
                     Text(
                       'CATATAN INTERNAL',
                       style: TextStyle(
-                        color: Color(0xFFB45309),
+                        color: context.ec.pick(
+                          const Color(0xFFB45309),
+                          CC.amber,
+                        ),
                         fontSize: 9,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.4,
@@ -1807,7 +1839,7 @@ class _CommentItem extends StatelessWidget {
                           ),
                         ),
                       if (onDelete != null)
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'delete',
                           child: ListTile(
                             dense: true,
@@ -1815,11 +1847,19 @@ class _CommentItem extends StatelessWidget {
                             leading: Icon(
                               Icons.delete_outline,
                               size: 18,
-                              color: Color(0xFFDC2626),
+                              color: context.ec.pick(
+                                const Color(0xFFDC2626),
+                                CC.red,
+                              ),
                             ),
                             title: Text(
                               'Hapus',
-                              style: TextStyle(color: Color(0xFFDC2626)),
+                              style: TextStyle(
+                                color: context.ec.pick(
+                                  const Color(0xFFDC2626),
+                                  CC.red,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -1843,10 +1883,10 @@ class _CommentItem extends StatelessWidget {
               mine ? 'Anda' : name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 12,
-                color: EColors.ink,
+                color: context.ec.ink,
               ),
             ),
           ),
@@ -1895,7 +1935,7 @@ class _CommentItem extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: const Color(0xFF6366F1),
                     shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 1.5),
+                    border: Border.all(color: context.ec.card, width: 1.5),
                   ),
                   child: const Icon(
                     Icons.headset_mic_rounded,
@@ -2035,7 +2075,7 @@ class _ChatAttachment extends ConsumerWidget {
           loading: () => Container(
             width: 200,
             height: 140,
-            color: const Color(0xFFF1F5F9),
+            color: context.ec.inset,
             alignment: Alignment.center,
             child: const SizedBox(
               width: 22,
@@ -2051,8 +2091,8 @@ class _ChatAttachment extends ConsumerWidget {
   }
 
   Widget _fileChip(BuildContext context, WidgetRef ref) {
-    final fg = onDark ? Colors.white : EColors.ink;
-    final sub = onDark ? Colors.white.withValues(alpha: 0.8) : EColors.muted;
+    final fg = onDark ? Colors.white : context.ec.ink;
+    final sub = onDark ? Colors.white.withValues(alpha: 0.8) : context.ec.muted;
     return InkWell(
       borderRadius: BorderRadius.circular(10),
       onTap: () => _download(context, ref),
@@ -2162,13 +2202,13 @@ class _AttachmentsTabState extends ConsumerState<_AttachmentsTab> {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Lampiran',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
-                    color: EColors.ink,
+                    color: context.ec.ink,
                   ),
                 ),
               ),
@@ -2190,7 +2230,7 @@ class _AttachmentsTabState extends ConsumerState<_AttachmentsTab> {
           const SizedBox(height: 12),
           attachments.when(
             data: (list) => list.isEmpty
-                ? const Padding(
+                ? Padding(
                     padding: EdgeInsets.fromLTRB(0, 40, 0, 24),
                     child: Center(
                       child: Column(
@@ -2199,19 +2239,19 @@ class _AttachmentsTabState extends ConsumerState<_AttachmentsTab> {
                           Icon(
                             Icons.attach_file_rounded,
                             size: 44,
-                            color: EColors.grey,
+                            color: context.ec.grey,
                           ),
                           SizedBox(height: 12),
                           Text(
                             'Belum ada lampiran.',
-                            style: TextStyle(color: EColors.muted),
+                            style: TextStyle(color: context.ec.muted),
                           ),
                           SizedBox(height: 4),
                           Text(
                             'Maks 10 MB · JPG, PNG, PDF',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: EColors.muted,
+                              color: context.ec.muted,
                               fontSize: 11.5,
                             ),
                           ),
@@ -2231,10 +2271,14 @@ class _AttachmentsTabState extends ConsumerState<_AttachmentsTab> {
             error: (e, _) => Center(child: Text('Gagal memuat lampiran: $e')),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Catatan: Lampiran hanya dapat diakses oleh pengguna yang dapat melihat tiket ini '
             '(atas RLS basis data). File disimpan di folder Google Drive IT Support, tidak tersedia untuk publik.',
-            style: TextStyle(color: EColors.muted, fontSize: 11, height: 1.5),
+            style: TextStyle(
+              color: context.ec.muted,
+              fontSize: 11,
+              height: 1.5,
+            ),
           ),
           if (_statusMessage != null) ...[
             const SizedBox(height: 12),
@@ -2243,21 +2287,21 @@ class _AttachmentsTabState extends ConsumerState<_AttachmentsTab> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: _statusError
-                    ? const Color(0xFFFEF2F2)
-                    : const Color(0xFFF0FDF4),
+                    ? context.ec.soft(const Color(0xFFFEF2F2), CC.red)
+                    : context.ec.soft(const Color(0xFFF0FDF4), CC.green),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: _statusError
-                      ? const Color(0xFFFECACA)
-                      : const Color(0xFFBBF7D0),
+                      ? context.ec.pick(const Color(0xFFFECACA), CC.redLine)
+                      : context.ec.pick(const Color(0xFFBBF7D0), CC.greenLine),
                 ),
               ),
               child: Text(
                 _statusMessage!,
                 style: TextStyle(
                   color: _statusError
-                      ? const Color(0xFF991B1B)
-                      : const Color(0xFF15803D),
+                      ? context.ec.pick(const Color(0xFF991B1B), CC.redSoft)
+                      : context.ec.pick(const Color(0xFF15803D), CC.greenSoft),
                   fontSize: 13,
                 ),
               ),
@@ -2281,9 +2325,9 @@ class _AttachmentItem extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.ec.card,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: EColors.line),
+        border: Border.all(color: context.ec.line),
       ),
       child: Row(
         children: [
@@ -2291,12 +2335,12 @@ class _AttachmentItem extends ConsumerWidget {
             width: 46,
             height: 46,
             decoration: BoxDecoration(
-              color: isImage ? EColors.blueSoft : const Color(0xFFF1F5F9),
+              color: isImage ? context.ec.blueSoft : context.ec.inset,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(
               isImage ? Icons.image_outlined : Icons.insert_drive_file_outlined,
-              color: isImage ? EColors.blue : EColors.muted,
+              color: isImage ? context.ec.blue : context.ec.muted,
               size: 22,
             ),
           ),
@@ -2309,23 +2353,23 @@ class _AttachmentItem extends ConsumerWidget {
                   a.fileName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
-                    color: EColors.ink,
+                    color: context.ec.ink,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   '${a.displaySize} · ${Fmt.dateTime(a.createdAt)}',
-                  style: const TextStyle(fontSize: 11.5, color: EColors.muted),
+                  style: TextStyle(fontSize: 11.5, color: context.ec.muted),
                 ),
               ],
             ),
           ),
           IconButton(
             tooltip: 'Unduh',
-            icon: const Icon(Icons.download_rounded, color: EColors.blue),
+            icon: Icon(Icons.download_rounded, color: context.ec.blue),
             onPressed: () async {
               try {
                 final bytes = await ref

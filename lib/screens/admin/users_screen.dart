@@ -1,3 +1,5 @@
+import '../../constants/command_theme.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -205,7 +207,7 @@ class _UserTile extends ConsumerWidget {
     margin: EdgeInsets.zero,
     child: ListTile(
       leading: CircleAvatar(
-        backgroundColor: user.isActive ? null : Colors.grey[300],
+        backgroundColor: user.isActive ? null : context.pal.track,
         child: Text(
           user.fullName.isEmpty ? '?' : user.fullName[0].toUpperCase(),
         ),

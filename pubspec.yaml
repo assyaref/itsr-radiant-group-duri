@@ -77,6 +77,19 @@ flutter:
     - assets/images/itsr_logo.png
     - assets/templates/template-import-user-itsr.xlsx
 
+  # Command Center (staff UI) monospace face. SIL OFL 1.1, see
+  # assets/fonts/jetbrains_mono/OFL.txt.
+  fonts:
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/jetbrains_mono/JetBrainsMono-Regular.ttf
+        - asset: assets/fonts/jetbrains_mono/JetBrainsMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/jetbrains_mono/JetBrainsMono-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/jetbrains_mono/JetBrainsMono-Bold.ttf
+          weight: 700
+
   # No environment files included in assets - configuration is passed at build time
 
   # To add assets to your application, add an assets section, like this:

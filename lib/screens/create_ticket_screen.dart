@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../constants/app_constants.dart';
 import '../data/attachment_repository.dart';
+import '../constants/command_theme.dart';
 import '../models/category_model.dart';
 import '../providers/attachment_provider.dart';
 import '../providers/auth_provider.dart';
@@ -166,7 +167,7 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
           );
         }
         return Scaffold(
-          backgroundColor: EColors.page,
+          backgroundColor: context.ec.page,
           appBar: EHeader(title: 'Buat Tiket', onBack: () => context.pop()),
           body: Column(
             children: [
@@ -222,7 +223,7 @@ class _Stepper extends StatelessWidget {
   Widget build(BuildContext context) {
     const labels = ['Detail', 'Lampiran', 'Kirim'];
     return Container(
-      color: Colors.white,
+      color: context.ec.card,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
       child: Row(
         children: [
@@ -251,7 +252,7 @@ class _Circle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = state == 0 ? EColors.grey : EColors.blue;
+    final color = state == 0 ? context.ec.grey : context.ec.blue;
     return SizedBox(
       width: 56,
       child: Column(
@@ -262,7 +263,7 @@ class _Circle extends StatelessWidget {
             height: 30,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: state == 2 ? EColors.blue : Colors.white,
+              color: state == 2 ? context.ec.blue : context.ec.card,
               border: Border.all(color: color, width: 2),
             ),
             child: Center(
@@ -284,7 +285,7 @@ class _Circle extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: state == 1 ? FontWeight.w700 : FontWeight.w500,
-              color: state == 0 ? EColors.muted : EColors.blue,
+              color: state == 0 ? context.ec.muted : context.ec.blue,
             ),
           ),
         ],
@@ -301,7 +302,7 @@ class _Line extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     height: 2,
     margin: const EdgeInsets.symmetric(horizontal: 6),
-    color: done ? EColors.blue : EColors.line,
+    color: done ? context.ec.blue : context.ec.line,
   );
 }
 
@@ -319,12 +320,12 @@ class _DetailForm extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Informasi Masalah',
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
-            color: EColors.ink,
+            color: context.ec.ink,
           ),
         ),
         const SizedBox(height: 16),
@@ -335,7 +336,7 @@ class _DetailForm extends StatelessWidget {
           enabled: !screen._busy,
           maxLength: 200,
           textInputAction: TextInputAction.next,
-          decoration: eInput(hint: 'Contoh: Laptop tidak bisa nyala'),
+          decoration: eInput(context, hint: 'Contoh: Laptop tidak bisa nyala'),
           validator: Validators.subject,
         ),
         const SizedBox(height: 16),
@@ -344,11 +345,8 @@ class _DetailForm extends StatelessWidget {
           key: const Key('category_field'),
           initialValue: screen._category,
           isExpanded: true,
-          decoration: eInput().copyWith(
-            prefixIcon: const Icon(
-              Icons.category_outlined,
-              color: EColors.muted,
-            ),
+          decoration: eInput(context).copyWith(
+            prefixIcon: Icon(Icons.category_outlined, color: context.ec.muted),
           ),
           items: [
             for (final cat in cats)
@@ -365,8 +363,8 @@ class _DetailForm extends StatelessWidget {
           key: const Key('priority_field'),
           initialValue: screen._priority,
           isExpanded: true,
-          decoration: eInput().copyWith(
-            prefixIcon: const Icon(Icons.flag_outlined, color: EColors.muted),
+          decoration: eInput(context).copyWith(
+            prefixIcon: Icon(Icons.flag_outlined, color: context.ec.muted),
           ),
           items: [
             for (final p in AppConstants.priorities)
@@ -386,6 +384,7 @@ class _DetailForm extends StatelessWidget {
           maxLines: 12,
           maxLength: 5000,
           decoration: eInput(
+            context,
             hint: 'Jelaskan masalahnya, kapan mulai terjadi, dan perangkat/lokasi terkait',
           ),
           validator: Validators.description,
@@ -398,8 +397,9 @@ class _DetailForm extends StatelessWidget {
           enabled: !screen._busy,
           maxLength: 120,
           decoration: eInput(
+            context,
             hint: 'Contoh: Ruang Marketing',
-            prefix: const Icon(Icons.place_outlined, color: EColors.muted),
+            prefix: Icon(Icons.place_outlined, color: context.ec.muted),
           ),
         ),
       ],
@@ -426,17 +426,17 @@ class _AttachmentStepState extends ConsumerState<_AttachmentStep> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Upload Lampiran (Opsional)',
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
-            color: EColors.ink,
+            color: context.ec.ink,
           ),
         ),
         const SizedBox(height: 16),
         Material(
-          color: Colors.white,
+          color: context.ec.card,
           borderRadius: BorderRadius.circular(16),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
@@ -445,37 +445,37 @@ class _AttachmentStepState extends ConsumerState<_AttachmentStep> {
               width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.ec.card,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: EColors.line),
+                border: Border.all(color: context.ec.line),
               ),
               child: Column(
                 children: [
                   Container(
                     width: 56,
                     height: 56,
-                    decoration: const BoxDecoration(
-                      color: EColors.blueSoft,
+                    decoration: BoxDecoration(
+                      color: context.ec.blueSoft,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.cloud_upload_outlined,
-                      color: EColors.blue,
+                      color: context.ec.blue,
                       size: 28,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     'Ketuk untuk upload foto atau file',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: EColors.ink,
+                      color: context.ec.ink,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     'Format: JPG, PNG, PDF (Maks. 10 MB)',
-                    style: TextStyle(color: EColors.muted, fontSize: 13),
+                    style: TextStyle(color: context.ec.muted, fontSize: 13),
                   ),
                 ],
               ),
@@ -500,19 +500,24 @@ class _AttachmentStepState extends ConsumerState<_AttachmentStep> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFFFEF2F2),
+              color: context.ec.soft(const Color(0xFFFEF2F2), CC.red),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFFECACA)),
+              border: Border.all(
+                color: context.ec.pick(const Color(0xFFFECACA), CC.redLine),
+              ),
             ),
             child: Row(
               children: [
-                const Icon(Icons.error_outline, color: EColors.red, size: 18),
+                Icon(Icons.error_outline, color: context.ec.red, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     screen._pickError!,
-                    style: const TextStyle(
-                      color: Color(0xFF991B1B),
+                    style: TextStyle(
+                      color: context.ec.pick(
+                        const Color(0xFF991B1B),
+                        CC.redSoft,
+                      ),
                       fontSize: 13,
                     ),
                   ),
@@ -525,17 +530,17 @@ class _AttachmentStepState extends ConsumerState<_AttachmentStep> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: EColors.blueSoft,
+            color: context.ec.blueSoft,
             borderRadius: BorderRadius.circular(10),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.info_outline, color: EColors.blue, size: 18),
+              Icon(Icons.info_outline, color: context.ec.blue, size: 18),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Lampiran membantu tim IT memahami masalah Anda lebih cepat.',
-                  style: TextStyle(color: EColors.text, fontSize: 13),
+                  style: TextStyle(color: context.ec.text, fontSize: 13),
                 ),
               ),
             ],
@@ -561,8 +566,8 @@ class _Thumb extends StatelessWidget {
           height: 84,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: EColors.line),
-            color: EColors.page,
+            border: Border.all(color: context.ec.line),
+            color: context.ec.page,
           ),
           clipBehavior: Clip.antiAlias,
           child: isImage
@@ -570,9 +575,9 @@ class _Thumb extends StatelessWidget {
               : Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.insert_drive_file,
-                      color: EColors.muted,
+                      color: context.ec.muted,
                       size: 24,
                     ),
                     const SizedBox(height: 4),
@@ -582,10 +587,7 @@ class _Thumb extends StatelessWidget {
                         file.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 9,
-                          color: EColors.muted,
-                        ),
+                        style: TextStyle(fontSize: 9, color: context.ec.muted),
                       ),
                     ),
                   ],
@@ -600,10 +602,10 @@ class _Thumb extends StatelessWidget {
               width: 20,
               height: 20,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.ec.card,
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.close, size: 14, color: EColors.ink),
+              child: Icon(Icons.close, size: 14, color: context.ec.ink),
             ),
           ),
         ),
@@ -636,12 +638,12 @@ class _ReviewStep extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Kirim Tiket',
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
-            color: EColors.ink,
+            color: context.ec.ink,
           ),
         ),
         const SizedBox(height: 16),
@@ -672,9 +674,9 @@ class _ReviewStep extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
+        Text(
           'Pastikan informasi di atas sudah benar. Tiket akan diteruskan ke tim IT Support.',
-          style: TextStyle(color: EColors.muted, fontSize: 13),
+          style: TextStyle(color: context.ec.muted, fontSize: 13),
         ),
       ],
     );
@@ -694,7 +696,7 @@ class _Row extends StatelessWidget {
         width: 90,
         child: Text(
           label,
-          style: const TextStyle(color: EColors.muted, fontSize: 13),
+          style: TextStyle(color: context.ec.muted, fontSize: 13),
         ),
       ),
       Expanded(

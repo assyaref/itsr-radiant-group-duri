@@ -1,3 +1,5 @@
+import '../constants/command_theme.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -196,7 +198,11 @@ class _TicketListViewState extends ConsumerState<TicketListView> {
                               ? const CircularProgressIndicator()
                               : Text(
                                   'Showing ${state.items.length} of ${state.total}',
-                                  style: TextStyle(color: Colors.grey[600]),
+                                  style: TextStyle(
+                                    color: (context.pal.isCommand
+                                        ? context.pal.muted
+                                        : Colors.grey[600]),
+                                  ),
                                 ),
                         ),
                       );
@@ -282,7 +288,9 @@ class TicketTile extends StatelessWidget {
                   Text(
                     ticket.ticketNumber,
                     style: TextStyle(
-                      color: Colors.grey[700],
+                      color: (context.pal.isCommand
+                          ? context.pal.ink.withValues(alpha: 0.8)
+                          : Colors.grey[700]),
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -302,7 +310,12 @@ class TicketTile extends StatelessWidget {
                 meta,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                style: TextStyle(
+                  color: (context.pal.isCommand
+                      ? context.pal.muted
+                      : Colors.grey[600]),
+                  fontSize: 13,
+                ),
               ),
             ],
           ),

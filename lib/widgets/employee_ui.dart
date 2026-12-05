@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../constants/command_theme.dart';
 import '../models/ticket_model.dart';
 import '../utils/formatters.dart';
 
@@ -38,6 +39,122 @@ class EColors {
   };
 }
 
+/// [EColors] resolved for the surrounding theme: unchanged in the light
+/// employee UI, console colors inside the staff Command Center. Read with
+/// `context.ec`.
+@immutable
+class EPal {
+  const EPal._({
+    required this.blue,
+    required this.blueDark,
+    required this.blueSoft,
+    required this.page,
+    required this.ink,
+    required this.text,
+    required this.muted,
+    required this.line,
+    required this.red,
+    required this.amber,
+    required this.green,
+    required this.purple,
+    required this.teal,
+    required this.grey,
+    required this.card,
+    required this.inset,
+    required this.dark,
+  });
+
+  final Color blue;
+  final Color blueDark;
+  final Color blueSoft;
+  final Color page;
+  final Color ink;
+  final Color text;
+  final Color muted;
+  final Color line;
+  final Color red;
+  final Color amber;
+  final Color green;
+  final Color purple;
+  final Color teal;
+  final Color grey;
+
+  /// Card / sheet fill (white on light).
+  final Color card;
+
+  /// Recessed fill for chips, inputs and thumbnails.
+  final Color inset;
+
+  /// True on the dark Command Center surfaces.
+  final bool dark;
+
+  static const light = EPal._(
+    blue: EColors.blue,
+    blueDark: EColors.blueDark,
+    blueSoft: EColors.blueSoft,
+    page: EColors.page,
+    ink: EColors.ink,
+    text: EColors.text,
+    muted: EColors.muted,
+    line: EColors.line,
+    red: EColors.red,
+    amber: EColors.amber,
+    green: EColors.green,
+    purple: EColors.purple,
+    teal: EColors.teal,
+    grey: EColors.grey,
+    card: Colors.white,
+    inset: Color(0xFFF1F5F9),
+    dark: false,
+  );
+
+  static const command = EPal._(
+    blue: CC.blue,
+    blueDark: Color(0xFF38A9E0),
+    blueSoft: Color(0xFF0B1A26),
+    page: CC.bg,
+    ink: CC.ink,
+    text: CC.text,
+    muted: CC.muted,
+    line: CC.line,
+    red: CC.red,
+    amber: CC.amber,
+    green: CC.green,
+    purple: CC.violet,
+    teal: Color(0xFF5EEAD4),
+    grey: CC.faint,
+    card: CC.panel,
+    inset: CC.sidebar,
+    dark: true,
+  );
+
+  Color priority(String? p) => switch (p) {
+    'critical' || 'high' => red,
+    'medium' => amber,
+    'low' => green,
+    _ => grey,
+  };
+
+  Color status(String? s) => switch (s) {
+    'in_progress' || 'pending_user' || 'assigned' => blue,
+    'resolved' => green,
+    'closed' => grey,
+    'reopened' => red,
+    _ => purple, // open = "Menunggu"
+  };
+
+  /// [light] as designed; on the console a dim tint of [accent].
+  Color soft(Color light, Color accent) =>
+      dark ? Color.alphaBlend(accent.withValues(alpha: 0.12), CC.panel) : light;
+
+  /// [light] on the employee UI, [onDark] on the console.
+  Color pick(Color light, Color onDark) => dark ? onDark : light;
+}
+
+extension EPalContext on BuildContext {
+  EPal get ec => pal.isCommand ? EPal.command : EPal.light;
+}
+
 /// Ticket status groups used by the stat cards and the list filter chips.
 /// They mirror the counts of the `ticket_stats` RPC.
 class StatusGroups {
@@ -68,9 +185,9 @@ class EHeader extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) => AppBar(
-    backgroundColor: Colors.white,
-    surfaceTintColor: Colors.white,
-    foregroundColor: EColors.ink,
+    backgroundColor: context.ec.card,
+    surfaceTintColor: context.ec.card,
+    foregroundColor: context.ec.ink,
     elevation: 0,
     scrolledUnderElevation: 0,
     toolbarHeight: 60,
@@ -86,10 +203,10 @@ class EHeader extends StatelessWidget implements PreferredSizeWidget {
         : null,
     title: Text(
       title,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 18,
         fontWeight: FontWeight.w700,
-        color: EColors.ink,
+        color: context.ec.ink,
       ),
     ),
     actions: [?trailing, const SizedBox(width: 8)],
@@ -116,25 +233,28 @@ class ETag extends StatelessWidget {
   factory ETag.status(String s) => ETag(Fmt.statusId(s), EColors.status(s));
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.symmetric(
-      horizontal: dense ? 6 : 8,
-      vertical: dense ? 2 : 3,
-    ),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(6),
-    ),
-    child: Text(
-      text,
-      maxLines: 1,
-      style: TextStyle(
-        color: color,
-        fontSize: 11.5,
-        fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) {
+    final color = context.pal.tone(this.color);
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: dense ? 6 : 8,
+        vertical: dense ? 2 : 3,
       ),
-    ),
-  );
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(context.ec.dark ? 3 : 6),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        style: TextStyle(
+          color: color,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
 }
 
 /// Category → icon + colour for the rounded tile in ticket rows.
@@ -178,7 +298,8 @@ class CategoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, color) = categoryStyle(category);
+    final (icon, base) = categoryStyle(category);
+    final color = context.pal.tone(base);
     return Container(
       width: size,
       height: size,
@@ -200,7 +321,7 @@ class TicketRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = ticket;
     return Material(
-      color: Colors.white,
+      color: context.ec.card,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -219,10 +340,10 @@ class TicketRow extends StatelessWidget {
                       t.subject,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
-                        color: EColors.ink,
+                        color: context.ec.ink,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -230,10 +351,7 @@ class TicketRow extends StatelessWidget {
                       '${t.ticketNumber} · ${Fmt.date(t.createdAt)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: EColors.muted,
-                      ),
+                      style: TextStyle(fontSize: 12, color: context.ec.muted),
                     ),
                   ],
                 ),
@@ -300,9 +418,9 @@ class InitialsAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: solid
-            ? Color.alphaBlend(color.withValues(alpha: 0.15), Colors.white)
+            ? Color.alphaBlend(color.withValues(alpha: 0.15), context.ec.card)
             : color.withValues(alpha: 0.15),
-        border: Border.all(color: Colors.white, width: size > 60 ? 4 : 2),
+        border: Border.all(color: context.ec.card, width: size > 60 ? 4 : 2),
       ),
       alignment: Alignment.center,
       child: Text(
@@ -350,8 +468,13 @@ class ECard extends StatelessWidget {
       ],
     ),
     child: Material(
-      color: color ?? Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      color: color ?? context.ec.card,
+      shape: context.ec.dark
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(6),
+              side: const BorderSide(color: CC.line),
+            )
+          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: padding,
@@ -379,23 +502,23 @@ class FieldLabel extends StatelessWidget {
     child: Text.rich(
       TextSpan(
         text: text,
-        style: const TextStyle(
+        style: TextStyle(
           fontWeight: FontWeight.w600,
           fontSize: 14,
-          color: EColors.ink,
+          color: context.ec.ink,
         ),
         children: [
           if (required)
-            const TextSpan(
+            TextSpan(
               text: ' *',
-              style: TextStyle(color: EColors.red),
+              style: TextStyle(color: context.ec.red),
             ),
           if (optional)
-            const TextSpan(
+            TextSpan(
               text: ' (Opsional)',
               style: TextStyle(
                 fontWeight: FontWeight.w400,
-                color: EColors.muted,
+                color: context.ec.muted,
               ),
             ),
         ],
@@ -405,33 +528,37 @@ class FieldLabel extends StatelessWidget {
 }
 
 /// Outlined input style of the design (white, light border, 10 px radius).
-InputDecoration eInput({String? hint, Widget? prefix, String? counter}) =>
-    InputDecoration(
-      hintText: hint,
-      prefixIcon: prefix,
-      counterText: counter,
-      filled: true,
-      fillColor: Colors.white,
-      isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: EColors.line),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: EColors.blue, width: 1.5),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: EColors.red),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: EColors.red, width: 1.5),
-      ),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-    );
+InputDecoration eInput(
+  BuildContext context, {
+  String? hint,
+  Widget? prefix,
+  String? counter,
+}) => InputDecoration(
+  hintText: hint,
+  prefixIcon: prefix,
+  counterText: counter,
+  filled: true,
+  fillColor: context.ec.dark ? CC.sidebar : Colors.white,
+  isDense: true,
+  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+  enabledBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(10),
+    borderSide: BorderSide(color: context.ec.line),
+  ),
+  focusedBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(10),
+    borderSide: BorderSide(color: context.ec.blue, width: 1.5),
+  ),
+  errorBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(10),
+    borderSide: BorderSide(color: context.ec.red),
+  ),
+  focusedErrorBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(10),
+    borderSide: BorderSide(color: context.ec.red, width: 1.5),
+  ),
+  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+);
 
 /// Primary blue button, full width, 52 px high.
 class EPrimaryButton extends StatelessWidget {
@@ -455,7 +582,7 @@ class EPrimaryButton extends StatelessWidget {
     child: FilledButton(
       onPressed: busy ? null : onPressed,
       style: FilledButton.styleFrom(
-        backgroundColor: EColors.blue,
+        backgroundColor: context.ec.blue,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
@@ -513,10 +640,15 @@ class ESegment extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? EColors.blueSoft : Colors.white,
+          color: selected ? context.ec.blueSoft : context.ec.card,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: selected ? const Color(0xFFBFD4FE) : EColors.line,
+            color: selected
+                ? context.ec.pick(
+                    const Color(0xFFBFD4FE),
+                    CC.blue.withValues(alpha: 0.5),
+                  )
+                : context.ec.line,
           ),
         ),
         child: Row(
@@ -527,7 +659,7 @@ class ESegment extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: selected ? EColors.blue : EColors.text,
+                color: selected ? context.ec.blue : context.ec.text,
               ),
             ),
             if (count != null) ...[
@@ -536,8 +668,8 @@ class ESegment extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                 decoration: BoxDecoration(
                   color: selected
-                      ? EColors.blue.withValues(alpha: 0.15)
-                      : const Color(0xFFF1F5F9),
+                      ? context.ec.blue.withValues(alpha: 0.15)
+                      : context.ec.inset,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -545,7 +677,7 @@ class ESegment extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: selected ? EColors.blue : EColors.muted,
+                    color: selected ? context.ec.blue : context.ec.muted,
                   ),
                 ),
               ),

@@ -34,7 +34,7 @@ class MyTicketsScreen extends ConsumerWidget {
           elevation: 0,
           bottom: TabBar(
             labelColor: AppTheme.primary,
-            unselectedLabelColor: AppTheme.muted,
+            unselectedLabelColor: context.pal.muted,
             indicatorColor: AppTheme.primary,
             tabs: const [
               Tab(text: 'Semua'),

@@ -49,7 +49,13 @@ class EmptyView extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 56, color: Colors.grey[400]),
+          Icon(
+            icon,
+            size: 56,
+            color: context.pal.isCommand
+                ? context.pal.muted.withValues(alpha: 0.6)
+                : Colors.grey[400],
+          ),
           const SizedBox(height: 12),
           Text(
             title,
@@ -61,7 +67,11 @@ class EmptyView extends StatelessWidget {
             Text(
               message!,
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey[600]),
+              style: TextStyle(
+                color: context.pal.isCommand
+                    ? context.pal.muted
+                    : Colors.grey[600],
+              ),
             ),
           ],
           if (action != null) ...[const SizedBox(height: 16), action!],
@@ -111,30 +121,37 @@ class _Pill extends StatelessWidget {
   final IconData? icon;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (icon != null) ...[
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 4),
-        ],
-        Text(
-          text,
-          style: TextStyle(
-            color: color,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) {
+    final pal = context.pal;
+    final color = pal.tone(this.color);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: pal.isCommand ? 0.10 : 0.12),
+        borderRadius: BorderRadius.circular(pal.isCommand ? 3 : 20),
+        border: pal.isCommand
+            ? Border.all(color: color.withValues(alpha: 0.45))
+            : null,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            text,
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class StatusChip extends StatelessWidget {
@@ -201,7 +218,11 @@ class StatCard extends StatelessWidget {
                     Text(
                       label,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Colors.grey[600]),
+                      style: TextStyle(
+                        color: context.pal.isCommand
+                            ? context.pal.muted
+                            : Colors.grey[600],
+                      ),
                     ),
                   ],
                 ),

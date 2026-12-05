@@ -1,3 +1,5 @@
+import '../../constants/command_theme.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -158,9 +160,7 @@ class _UserImportDialogState extends ConsumerState<UserImportDialog> {
                   key: const Key('pick_import_file'),
                   onPressed: _running ? null : _pick,
                   icon: const Icon(Icons.upload_file),
-                  label: Text(
-                    _fileName == null ? 'Pilih file' : 'Ganti file',
-                  ),
+                  label: Text(_fileName == null ? 'Pilih file' : 'Ganti file'),
                 ),
               ],
             ),
@@ -169,7 +169,7 @@ class _UserImportDialogState extends ConsumerState<UserImportDialog> {
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
                   'File: $_fileName',
-                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                  style: TextStyle(fontSize: 12, color: context.pal.muted),
                 ),
               ),
             if (_error != null)

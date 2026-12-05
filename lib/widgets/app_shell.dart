@@ -7,6 +7,7 @@ import '../constants/app_theme.dart';
 import '../models/user_model.dart';
 import '../providers/auth_provider.dart';
 import '../utils/formatters.dart';
+import 'command_ui.dart';
 import 'common.dart';
 
 /// Sidebar groups, in display order.
@@ -130,25 +131,40 @@ int selectedNavIndex(List<NavItem> items, String location) {
 /// Whether the desktop sidebar is collapsed to an icon rail.
 final sidebarCollapsedProvider = StateProvider<bool>((_) => false);
 
-const Color _sidebarBg = Color(0xFF0F172A);
-const Color _sidebarBgAlt = Color(0xFF111C33);
-const Color _sidebarLine = Color(0xFF1E293B);
-const Color _sidebarHover = Color(0xFF1E293B);
-const Color _sidebarText = Color(0xFFCBD5E1);
-const Color _sidebarMuted = Color(0xFF64748B);
-const Color _accent = Color(0xFF60A5FA);
-
 const double _expandedWidth = 264;
 const double _collapsedWidth = 76;
 
 Color _roleColor(String? role) => switch (role) {
-  'administrator' || 'superadmin' => const Color(0xFFF59E0B),
-  'it_support' => const Color(0xFF34D399),
-  _ => _accent,
+  'administrator' || 'superadmin' => CC.amber,
+  'it_support' => CC.green,
+  _ => CC.blue,
 };
 
-class AppShell extends ConsumerWidget {
+/// Staff (IT Support / Administrator) shell in the "Command Center" look.
+/// Everything below it, dialogs included, uses [commandTheme].
+class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.child, required this.location});
+  final Widget child;
+  final String location;
+
+  /// Employee-designed pages a staff member can still open by URL. They are
+  /// built for the light palette, so they keep it inside the console shell.
+  static const _lightPages = {'/profile', '/notifications'};
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: commandTheme,
+    child: _StaffShell(
+      location: location,
+      child: _lightPages.contains(location)
+          ? Theme(data: AppTheme.lightTheme, child: child)
+          : child,
+    ),
+  );
+}
+
+class _StaffShell extends ConsumerWidget {
+  const _StaffShell({required this.child, required this.location});
   final Widget child;
   final String location;
 
@@ -156,7 +172,7 @@ class AppShell extends ConsumerWidget {
     final ok = await showConfirmDialog(
       context,
       title: 'Sign out',
-      message: 'Do you want to sign out?',
+      message: 'Akhiri sesi dan keluar dari Command Center?',
       confirmLabel: 'Sign out',
     );
     if (ok) await ref.read(authControllerProvider.notifier).signOut();
@@ -169,9 +185,11 @@ class AppShell extends ConsumerWidget {
     final selected = selectedNavIndex(items, location);
     final desktop = isDesktop(context);
     final current = items[selected];
+    final wide = MediaQuery.sizeOf(context).width >= 1100;
 
     final appBar = AppBar(
       titleSpacing: desktop ? 24 : null,
+      toolbarHeight: 62,
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -179,51 +197,67 @@ class AppShell extends ConsumerWidget {
           if (items.any((e) => e.section != NavSection.main))
             ExcludeSemantics(
               child: Text(
-                current.section.label.toUpperCase(),
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  letterSpacing: 1.1,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.muted,
-                ),
+                '// ${current.section.label.toUpperCase()}',
+                style: CC.monoStyle(size: 10, color: CC.faint, spacing: 1.8),
               ),
             ),
-          Text(current.label),
+          const SizedBox(height: 3),
+          Text(
+            current.label,
+            style: CC.monoStyle(
+              size: desktop ? 17 : 15,
+              weight: FontWeight.w700,
+              spacing: 0.8,
+            ),
+          ),
         ],
       ),
-      backgroundColor: Colors.white,
-      foregroundColor: AppTheme.ink,
-      surfaceTintColor: Colors.white,
-      elevation: 0,
-      shape: const Border(bottom: BorderSide(color: AppTheme.border)),
+      actions: [
+        if (wide) ...const [
+          LiveFeedChip(),
+          SizedBox(width: 8),
+          ConsoleChip(label: 'SESSION SECURE'),
+          SizedBox(width: 8),
+          ClockChip(),
+          SizedBox(width: 20),
+        ],
+      ],
+      shape: const Border(bottom: BorderSide(color: CC.line)),
     );
 
     if (desktop) {
       final collapsed = ref.watch(sidebarCollapsedProvider);
       return Scaffold(
-        body: Row(
+        body: Column(
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              width: collapsed ? _collapsedWidth : _expandedWidth,
-              child: _Sidebar(
-                user: user,
-                items: items,
-                selected: selected,
-                collapsed: collapsed,
-                onToggle: () =>
-                    ref.read(sidebarCollapsedProvider.notifier).state =
-                        !collapsed,
-                onNavigate: (path) => context.go(path),
-                onSignOut: () => _signOut(context, ref),
-              ),
-            ),
+            const ClassificationBar(),
             Expanded(
-              child: Semantics(
-                container: true,
-                explicitChildNodes: true,
-                child: Scaffold(appBar: appBar, body: child),
+              child: Row(
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    width: collapsed ? _collapsedWidth : _expandedWidth,
+                    child: _Sidebar(
+                      user: user,
+                      items: items,
+                      selected: selected,
+                      collapsed: collapsed,
+                      onToggle: () =>
+                          ref.read(sidebarCollapsedProvider.notifier).state =
+                              !collapsed,
+                      onNavigate: (path) => context.go(path),
+                      onSignOut: () => _signOut(context, ref),
+                    ),
+                  ),
+                  Expanded(
+                    child: Semantics(
+                      container: true,
+                      explicitChildNodes: true,
+                      child: Scaffold(appBar: appBar, body: child),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -232,13 +266,19 @@ class AppShell extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: appBar,
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(62 + 28),
+        child: Column(
+          children: [
+            const ClassificationBar(compact: true),
+            Expanded(child: appBar),
+          ],
+        ),
+      ),
       drawer: Drawer(
         width: 288,
-        backgroundColor: _sidebarBg,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.horizontal(right: Radius.circular(20)),
-        ),
+        backgroundColor: CC.sidebar,
+        shape: const RoundedRectangleBorder(),
         child: _Sidebar(
           user: user,
           items: items,
@@ -311,11 +351,8 @@ class _Sidebar extends StatelessWidget {
 
     return DecoratedBox(
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [_sidebarBg, _sidebarBgAlt],
-        ),
+        color: CC.sidebar,
+        border: Border(right: BorderSide(color: CC.line)),
       ),
       child: SafeArea(
         right: false,
@@ -323,7 +360,7 @@ class _Sidebar extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _Brand(collapsed: collapsed, onToggle: onToggle),
-            const Divider(height: 1, color: _sidebarLine),
+            _PoweredBy(collapsed: collapsed),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.symmetric(
@@ -333,15 +370,15 @@ class _Sidebar extends StatelessWidget {
                 children: children,
               ),
             ),
-            const Divider(height: 1, color: _sidebarLine),
             _UserCard(user: user, collapsed: collapsed),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
               child: _SidebarButton(
-                icon: Icons.logout_rounded,
+                icon: Icons.power_settings_new_rounded,
                 label: 'Sign out',
                 collapsed: collapsed,
-                color: const Color(0xFFFCA5A5),
+                color: CC.redSoft,
+                borderColor: CC.redLine,
                 onTap: onSignOut,
               ),
             ),
@@ -359,32 +396,23 @@ class _Brand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The ITSR logo is navy/blue, so it sits on a white tile to stay legible
+    // The ITSR logo is navy/blue, so it sits on a light tile to stay legible
     // on the dark sidebar.
     final logo = Container(
-      width: collapsed ? 48 : 64,
-      height: 42,
+      width: collapsed ? 48 : 56,
+      height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.primary.withValues(alpha: 0.35),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: const Color(0xFFE6EDF5),
+        borderRadius: BorderRadius.circular(3),
+        border: Border.all(color: CC.greenLine, width: 2),
       ),
       child: Image.asset(
         AppConstants.logoAsset,
         fit: BoxFit.contain,
         semanticLabel: 'Logo ITSR',
-        errorBuilder: (_, _, _) => const Icon(
-          Icons.support_agent,
-          color: AppTheme.primary,
-          size: 22,
-        ),
+        errorBuilder: (_, _, _) =>
+            const Icon(Icons.shield_outlined, color: CC.bg, size: 22),
       ),
     );
 
@@ -398,7 +426,7 @@ class _Brand extends StatelessWidget {
               collapsed
                   ? Icons.keyboard_double_arrow_right_rounded
                   : Icons.keyboard_double_arrow_left_rounded,
-              color: _sidebarMuted,
+              color: CC.faint,
               size: 20,
             ),
           );
@@ -416,7 +444,7 @@ class _Brand extends StatelessWidget {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 8, 16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 8, 12),
       child: Row(
         children: [
           logo,
@@ -425,29 +453,92 @@ class _Brand extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  AppConstants.appShortName,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                const SizedBox(height: 2),
                 Text(
-                  'IT Support Cabang Duri',
+                  '${AppConstants.appShortName} // CC',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: Colors.white.withValues(alpha: 0.6),
+                  style: CC.monoStyle(
+                    size: 15,
+                    weight: FontWeight.w700,
+                    spacing: 1.6,
                   ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'COMMAND CENTER',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: CC.monoStyle(size: 10, color: CC.muted, spacing: 1.6),
                 ),
               ],
             ),
           ),
           ?toggle,
+        ],
+      ),
+    );
+  }
+}
+
+/// "POWERED BY ASSYAREF.DEV" badge under the brand.
+class _PoweredBy extends StatelessWidget {
+  const _PoweredBy({required this.collapsed});
+  final bool collapsed;
+
+  @override
+  Widget build(BuildContext context) {
+    const icon = Icon(Icons.code_rounded, color: CC.green, size: 20);
+    if (collapsed) {
+      return const Padding(
+        padding: EdgeInsets.only(bottom: 8),
+        child: Tooltip(message: 'Powered by ${CC.brand}', child: icon),
+      );
+    }
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: CC.greenBg,
+        border: Border.all(color: CC.greenLine),
+      ),
+      child: Row(
+        children: [
+          icon,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'POWERED BY',
+                  style: CC.monoStyle(size: 9, color: CC.muted, spacing: 2),
+                ),
+                const SizedBox(height: 3),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      const TextSpan(text: 'ASSYAREF'),
+                      TextSpan(
+                        text: '.DEV',
+                        style: CC.monoStyle(
+                          size: 13,
+                          weight: FontWeight.w700,
+                          color: CC.green,
+                          spacing: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  style: CC.monoStyle(
+                    size: 13,
+                    weight: FontWeight.w700,
+                    spacing: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -471,20 +562,15 @@ class _SectionHeader extends StatelessWidget {
           ? const SizedBox(height: 4)
           : const Padding(
               padding: EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-              child: Divider(height: 1, color: _sidebarLine),
+              child: Divider(height: 1, color: CC.line),
             );
     }
     return Padding(
-      padding: EdgeInsets.fromLTRB(12, first ? 6 : 14, 12, 6),
+      padding: EdgeInsets.fromLTRB(12, first ? 6 : 16, 12, 6),
       child: ExcludeSemantics(
         child: Text(
           label.toUpperCase(),
-          style: const TextStyle(
-            color: _sidebarMuted,
-            fontSize: 10.5,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.2,
-          ),
+          style: CC.monoStyle(size: 10, color: CC.faint, spacing: 1.8),
         ),
       ),
     );
@@ -514,10 +600,11 @@ class _NavTileState extends State<_NavTile> {
   Widget build(BuildContext context) {
     final active = widget.selected;
     final item = widget.item;
-    final fg = active || _hover ? Colors.white : _sidebarText;
-    final bg = active
-        ? AppTheme.primary.withValues(alpha: 0.22)
-        : (_hover ? _sidebarHover : Colors.transparent);
+    final fg = active ? CC.green : (_hover ? CC.ink : CC.text);
+    final bg = active ? CC.greenBg : (_hover ? CC.hover : Colors.transparent);
+    final line = active
+        ? CC.greenLine
+        : (_hover ? CC.lineStrong : Colors.transparent);
 
     Widget tile = Semantics(
       button: true,
@@ -531,33 +618,25 @@ class _NavTileState extends State<_NavTile> {
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: const Duration(milliseconds: 140),
             height: 40,
             margin: const EdgeInsets.symmetric(vertical: 1.5),
+            padding: EdgeInsets.symmetric(
+              horizontal: widget.collapsed ? 0 : 12,
+            ),
             decoration: BoxDecoration(
               color: bg,
-              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: line),
             ),
             child: Row(
               mainAxisAlignment: widget.collapsed
                   ? MainAxisAlignment.center
                   : MainAxisAlignment.start,
               children: [
-                if (!widget.collapsed)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    width: 3,
-                    height: active ? 22 : 0,
-                    margin: const EdgeInsets.only(right: 11),
-                    decoration: BoxDecoration(
-                      color: _accent,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
                 Icon(
                   active ? item.selectedIcon : item.icon,
-                  color: active ? _accent : fg,
-                  size: 20,
+                  color: fg,
+                  size: 19,
                 ),
                 if (!widget.collapsed) ...[
                   const SizedBox(width: 12),
@@ -566,10 +645,11 @@ class _NavTileState extends State<_NavTile> {
                       item.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: CC.monoStyle(
+                        size: 12.5,
                         color: fg,
-                        fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                        fontSize: 14,
+                        weight: active ? FontWeight.w700 : FontWeight.w500,
+                        spacing: 0.6,
                       ),
                     ),
                   ),
@@ -606,16 +686,16 @@ class _UserCard extends StatelessWidget {
       height: 38,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: roleColor.withValues(alpha: 0.18),
-        shape: BoxShape.circle,
-        border: Border.all(color: roleColor.withValues(alpha: 0.6)),
+        color: CC.panel,
+        border: Border.all(color: roleColor.withValues(alpha: 0.7)),
       ),
       child: Text(
         name.isNotEmpty ? name[0].toUpperCase() : '?',
-        style: TextStyle(
+        style: CC.monoStyle(
+          size: 15,
+          weight: FontWeight.w700,
           color: roleColor,
-          fontWeight: FontWeight.w800,
-          fontSize: 15,
+          spacing: 0,
         ),
       ),
     );
@@ -632,68 +712,76 @@ class _UserCard extends StatelessWidget {
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-      child: Row(
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: CC.panel,
+        border: Border.all(color: CC.lineStrong),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          avatar,
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                    fontSize: 13.5,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Row(
+          ExcludeSemantics(
+            child: Text(
+              'OPERATOR',
+              style: CC.monoStyle(size: 9.5, color: CC.faint, spacing: 2),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              avatar,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Flexible(
-                      flex: 2,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: roleColor.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          Fmt.role(user?.role),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: roleColor,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: CC.ink,
+                        fontSize: 13.5,
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        user?.employeeNumber ?? '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: _sidebarMuted,
-                          fontSize: 11,
-                        ),
+                    const SizedBox(height: 2),
+                    Text(
+                      user?.employeeNumber ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: CC.monoStyle(
+                        size: 10.5,
+                        color: CC.muted,
+                        spacing: 0.6,
                       ),
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Container(width: 8, height: 8, color: roleColor),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'CLEARANCE: ${Fmt.role(user?.role).toUpperCase()}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: CC.monoStyle(
+                    size: 10,
+                    weight: FontWeight.w700,
+                    color: roleColor,
+                    spacing: 1.2,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -707,12 +795,14 @@ class _SidebarButton extends StatefulWidget {
     required this.label,
     required this.collapsed,
     required this.color,
+    required this.borderColor,
     required this.onTap,
   });
   final IconData icon;
   final String label;
   final bool collapsed;
   final Color color;
+  final Color borderColor;
   final VoidCallback onTap;
 
   @override
@@ -735,14 +825,13 @@ class _SidebarButtonState extends State<_SidebarButton> {
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: const Duration(milliseconds: 140),
             height: 42,
             decoration: BoxDecoration(
               color: _hover
-                  ? widget.color.withValues(alpha: 0.12)
+                  ? widget.color.withValues(alpha: 0.1)
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: widget.color.withValues(alpha: 0.25)),
+              border: Border.all(color: widget.borderColor),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -752,10 +841,11 @@ class _SidebarButtonState extends State<_SidebarButton> {
                   const SizedBox(width: 10),
                   Text(
                     widget.label,
-                    style: TextStyle(
+                    style: CC.monoStyle(
+                      size: 12.5,
+                      weight: FontWeight.w700,
                       color: widget.color,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13.5,
+                      spacing: 1.2,
                     ),
                   ),
                 ],

@@ -1,3 +1,6 @@
+import '../../constants/command_theme.dart';
+import '../../widgets/employee_ui.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -155,15 +158,15 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Khusus Administrator & Super Admin. Setiap tindakan dicatat '
                   'di audit log server.',
-                  style: TextStyle(color: Colors.black54),
+                  style: TextStyle(color: context.pal.muted),
                 ),
                 const SizedBox(height: 16),
                 _ActionCard(
                   icon: Icons.cloud_download_outlined,
-                  color: const Color(0xFF2563EB),
+                  color: context.ec.pick(const Color(0xFF2563EB), CC.blue),
                   title: 'Backup database',
                   body:
                       'Unduh seluruh data aplikasi (pengguna, kategori, '
@@ -183,7 +186,7 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
                 const SizedBox(height: 16),
                 _ActionCard(
                   icon: Icons.settings_backup_restore,
-                  color: const Color(0xFF059669),
+                  color: context.ec.pick(const Color(0xFF059669), CC.green),
                   title: 'Restore database',
                   body:
                       'Pulihkan kategori, tiket, komentar, aktivitas, dan '
@@ -193,7 +196,10 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
                   button: FilledButton.icon(
                     key: const Key('restore_button'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF059669),
+                      backgroundColor: context.ec.pick(
+                        const Color(0xFF059669),
+                        CC.green,
+                      ),
                     ),
                     onPressed: _busy ? null : _restore,
                     icon: const Icon(Icons.upload_file),
@@ -203,7 +209,7 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
                 const SizedBox(height: 16),
                 _ActionCard(
                   icon: Icons.delete_forever_outlined,
-                  color: const Color(0xFFDC2626),
+                  color: context.ec.pick(const Color(0xFFDC2626), CC.red),
                   title: 'Hapus database tiket',
                   body:
                       'Menghapus PERMANEN semua tiket beserta komentar, '
@@ -213,7 +219,10 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
                   button: FilledButton.icon(
                     key: const Key('purge_button'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFDC2626),
+                      backgroundColor: context.ec.pick(
+                        const Color(0xFFDC2626),
+                        CC.red,
+                      ),
                     ),
                     onPressed: _busy ? null : _purge,
                     icon: const Icon(Icons.warning_amber_rounded),
@@ -289,7 +298,7 @@ class _ActionCard extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     footer!,
-                    style: const TextStyle(fontSize: 12, color: Colors.black54),
+                    style: TextStyle(fontSize: 12, color: context.pal.muted),
                   ),
                 ],
                 const SizedBox(height: 12),
@@ -340,7 +349,10 @@ class _RestoreDialogState extends State<_RestoreDialog> {
     final when = widget.backup['generated_at']?.toString() ?? '-';
     final by = widget.backup['generated_by']?.toString() ?? '-';
     return AlertDialog(
-      icon: const Icon(Icons.settings_backup_restore, color: Color(0xFF059669)),
+      icon: Icon(
+        Icons.settings_backup_restore,
+        color: context.ec.pick(const Color(0xFF059669), CC.green),
+      ),
       title: const Text('Restore dari backup'),
       content: SizedBox(
         width: 480,
@@ -352,7 +364,7 @@ class _RestoreDialogState extends State<_RestoreDialog> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFECFDF5),
+                  color: context.ec.soft(const Color(0xFFECFDF5), CC.green),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
@@ -430,7 +442,7 @@ class _RestoreDialogState extends State<_RestoreDialog> {
         FilledButton(
           key: const Key('restore_confirm_button'),
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF059669),
+            backgroundColor: context.ec.pick(const Color(0xFF059669), CC.green),
           ),
           onPressed: matches
               ? () => Navigator.pop(
@@ -472,7 +484,10 @@ class _PurgeDialogState extends State<_PurgeDialog> {
   Widget build(BuildContext context) {
     final matches = _text.text.trim() == kPurgeConfirmPhrase;
     return AlertDialog(
-      icon: const Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626)),
+      icon: Icon(
+        Icons.warning_amber_rounded,
+        color: context.ec.pick(const Color(0xFFDC2626), CC.red),
+      ),
       title: const Text('Hapus semua data tiket?'),
       content: SizedBox(
         width: 440,
@@ -523,7 +538,7 @@ class _PurgeDialogState extends State<_PurgeDialog> {
         FilledButton(
           key: const Key('purge_confirm_button'),
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFFDC2626),
+            backgroundColor: context.ec.pick(const Color(0xFFDC2626), CC.red),
           ),
           onPressed: matches
               ? () => Navigator.pop(

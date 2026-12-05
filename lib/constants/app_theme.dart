@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'command_theme.dart';
+
+export 'command_theme.dart';
+
 class AppTheme {
   static const Color primary = Color(0xFF1976D2);
   static const Color primaryDark = Color(0xFF1565C0);
@@ -13,6 +17,7 @@ class AppTheme {
     useMaterial3: true,
     brightness: Brightness.light,
     primaryColor: primary,
+    extensions: const [Palette.light],
     scaffoldBackgroundColor: surface,
     colorScheme: const ColorScheme.light(
       primary: primary,
@@ -152,6 +157,7 @@ class AppTheme {
     useMaterial3: true,
     brightness: Brightness.dark,
     primaryColor: primary,
+    extensions: const [Palette.command],
     scaffoldBackgroundColor: const Color(0xFF0F172A),
     colorScheme: const ColorScheme.dark(
       primary: primary,

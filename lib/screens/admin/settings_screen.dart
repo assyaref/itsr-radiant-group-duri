@@ -1,3 +1,5 @@
+import '../../constants/command_theme.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -97,7 +99,7 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
                 Text(
                   'Emails are sent through the Gmail account configured on the server '
                   '(GMAIL_USER secret). Every notification CCs the addresses below.',
-                  style: TextStyle(color: Colors.grey[600]),
+                  style: TextStyle(color: context.pal.muted),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -150,7 +152,7 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
                   const SizedBox(height: 12),
                   Text(
                     'Last saved ${Fmt.dateTime(widget.settings.updatedAt!)}',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                    style: TextStyle(color: context.pal.muted, fontSize: 12),
                   ),
                 ],
                 const SizedBox(height: 20),
