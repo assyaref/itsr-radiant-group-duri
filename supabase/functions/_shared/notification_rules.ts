@@ -100,37 +100,114 @@ export function buildEmail(ctx: EventContext, settings: Settings): Email | null 
     ? `${settings.app_base_url.replace(/\/+$/, "")}/#/tickets/${t.id}`
     : null;
 
+  const files = ctx.files ?? [];
+  const images = files.filter((f) => f.cid && f.mime_type.startsWith("image/"));
+  const docFiles = files.filter((f) => !(f.cid && f.mime_type.startsWith("image/")));
+
+  const infoRows: Array<[string, string]> = [
+    ["No. Tiket", t.ticket_number],
+    ["Judul", t.subject],
+    ["Status", statusLabel(t.status)],
+    ["Prioritas", t.priority],
+    ["Kategori", t.category],
+    ["Pelapor", t.reporter.full_name],
+    ["Ditangani oleh", t.assignee?.full_name ?? "Unassigned"],
+  ];
+
   const lines = [
     headline,
     "",
-    `Ticket:    ${t.ticket_number}`,
-    `Subject:   ${t.subject}`,
-    `Status:    ${statusLabel(t.status)}`,
-    `Priority:  ${t.priority}`,
-    `Category:  ${t.category}`,
-    `Reporter:  ${t.reporter.full_name}`,
-    `Assignee:  ${t.assignee?.full_name ?? "Unassigned"}`,
+    ...infoRows.map(([label, value]) =>
+      label === "No. Tiket" ? `No. Tiket:    ${value}` : `${label}: ${value}`
+    ),
   ];
-  if (ctx.event === "ticket_created") lines.push("", "Description:", t.description);
-  if (ctx.comment) lines.push("", "Comment:", ctx.comment.content);
-  const files = ctx.files ?? [];
+  if (ctx.event === "ticket_created") lines.push("", "Deskripsi Masalah:", t.description);
+  if (ctx.comment) lines.push("", "Komentar:", ctx.comment.content);
   if (files.length) {
-    lines.push("", "Attachments:", ...files.map((f) => `- ${f.file_name}`));
+    lines.push("", "Lampiran:", ...files.map((f) => `- ${f.file_name}`));
   }
-  if (t.status === "resolved" && t.resolution) lines.push("", "Resolution:", t.resolution);
-  if (link) lines.push("", `Open ticket: ${link}`);
-  lines.push("", "— ITSR Radiant Group Duri (automated message, please do not reply)");
+  if (t.status === "resolved" && t.resolution) lines.push("", "Penyelesaian:", t.resolution);
+  if (link) lines.push("", `Buka tiket: ${link}`);
+  lines.push(
+    "",
+    "— ITSR Radiant Group Duri (automated message, please do not reply)",
+    "Sistem developed by Assyaref.dev",
+  );
   const text = lines.join("\n");
 
-  const images = files.filter((f) => f.cid && f.mime_type.startsWith("image/"));
-  const imageHtml = images.map((f) =>
-    `<div style="margin:12px 0">` +
-    `<img src="cid:${escapeHtml(f.cid!)}" alt="${escapeHtml(f.file_name)}" ` +
-    `style="max-width:100%;width:560px;height:auto;border:1px solid #e5e7eb;border-radius:8px">` +
-    `<div style="font-size:12px;color:#6b7280">${escapeHtml(f.file_name)}</div></div>`
+  // Boxed, table-based HTML (the layout email clients render consistently):
+  // header, ticket info, description/comment, inline image previews, CTA.
+  const escBr = (s: string) => escapeHtml(s).replace(/\n/g, "<br>");
+  const sectionTitle = (label: string) =>
+    `<div style="font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#2563eb;margin:22px 0 8px">${label}</div>`;
+  const infoHtml = infoRows.map(([label, value]) =>
+    `<tr>` +
+    `<td style="width:130px;padding:8px 12px;background-color:#f8fafc;border:1px solid #e2e8f0;font-size:13px;color:#64748b;vertical-align:top">${escapeHtml(label)}</td>` +
+    `<td style="padding:8px 12px;border:1px solid #e2e8f0;font-size:14px;font-weight:600;color:#1f2937">${escapeHtml(value)}</td>` +
+    `</tr>`
   ).join("");
-  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1f2937">` +
-    `<pre style="font-family:inherit;white-space:pre-wrap">${escapeHtml(text)}</pre>${imageHtml}</div>`;
+  const descriptionHtml = ctx.event === "ticket_created"
+    ? sectionTitle("Deskripsi Masalah") +
+      `<div style="padding:14px 16px;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;line-height:1.6;color:#374151">${escBr(t.description)}</div>`
+    : "";
+  const commentHtml = ctx.comment
+    ? sectionTitle("Komentar") +
+      `<div style="padding:14px 16px;background-color:#eff6ff;border:1px solid #e2e8f0;border-left:4px solid #2563eb;border-radius:8px;font-size:14px;line-height:1.6;color:#1f2937">${escBr(ctx.comment.content)}</div>`
+    : "";
+  // Chat/report images: inline preview directly under the comment (or the
+  // description for a new report), not buried after the whole message text.
+  const imageHtml = images.length
+    ? sectionTitle("Gambar Lampiran") + images.map((f) =>
+        `<div style="margin:0 0 14px">` +
+        `<img src="cid:${escapeHtml(f.cid!)}" alt="${escapeHtml(f.file_name)}" width="560" ` +
+        `style="display:block;width:100%;max-width:560px;height:auto;border:1px solid #e5e7eb;border-radius:8px">` +
+        `<div style="font-size:12px;color:#6b7280;margin-top:6px">${escapeHtml(f.file_name)}</div></div>`
+      ).join("")
+    : "";
+  const docsHtml = docFiles.length
+    ? sectionTitle("Lampiran") +
+      `<div style="padding:12px 16px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;color:#374151">` +
+      docFiles.map((f) => `<div style="margin:3px 0">📎 ${escapeHtml(f.file_name)}</div>`).join("") +
+      `</div>`
+    : "";
+  const resolutionHtml = t.status === "resolved" && t.resolution
+    ? sectionTitle("Penyelesaian") +
+      `<div style="padding:14px 16px;background-color:#f0fdf4;border:1px solid #e2e8f0;border-left:4px solid #16a34a;border-radius:8px;font-size:14px;line-height:1.6;color:#1f2937">${escBr(t.resolution)}</div>`
+    : "";
+  const ctaHtml = link
+    ? `<div style="text-align:center;margin:26px 0 4px">` +
+      `<a href="${escapeHtml(link)}" style="display:inline-block;background-color:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;padding:12px 28px;border-radius:8px">Buka Tiket</a>` +
+      `</div>`
+    : "";
+  const html =
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#eef2f7;padding:24px 12px">` +
+    `<tr><td align="center">` +
+    `<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;font-family:Arial,sans-serif">` +
+    // Header
+    `<tr><td style="background-color:#123a5f;padding:18px 24px">` +
+    `<div style="font-size:16px;font-weight:700;color:#ffffff">ITSR Radiant Group Duri</div>` +
+    `<div style="font-size:12px;color:#bfdbfe;margin-top:2px">Sistem Informasi IT Support</div>` +
+    `</td></tr>` +
+    // Body
+    `<tr><td style="padding:24px">` +
+    `<div style="font-size:18px;font-weight:700;line-height:1.4;color:#111827">${escapeHtml(headline)}</div>` +
+    sectionTitle("Informasi Tiket") +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${infoHtml}</table>` +
+    descriptionHtml +
+    commentHtml +
+    imageHtml +
+    docsHtml +
+    resolutionHtml +
+    ctaHtml +
+    `</td></tr>` +
+    // Footer
+    `<tr><td style="padding:16px 24px;border-top:1px solid #e2e8f0;background-color:#f8fafc;text-align:center">` +
+    `<div style="font-size:12px;color:#94a3b8">Email otomatis dari ITSR Radiant Group Duri — mohon tidak membalas email ini.</div>` +
+    `<div style="font-size:12px;color:#94a3b8;margin-top:4px">Sistem developed by ` +
+    `<a href="https://api.whatsapp.com/send?phone=6282167472765&amp;text=Haii%20..%F0%9F%91%8B" style="color:#2563eb;text-decoration:none">Assyaref.dev</a></div>` +
+    `</td></tr>` +
+    `</table>` +
+    `</td></tr></table>`;
 
   return { to, cc, subject, text, html };
 }

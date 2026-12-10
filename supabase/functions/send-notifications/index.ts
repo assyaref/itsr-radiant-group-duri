@@ -177,19 +177,36 @@ Deno.serve(async (req) => {
   /** Downloads images for inline display; others are only listed by name. */
   async function prepareFiles(rows: AttachmentRow[]) {
     const files: EmailFile[] = [];
-    const attachments: Array<{ filename: string; content: Buffer; contentType: string; cid: string }> = [];
+    const attachments: Array<{
+      filename: string; content: Buffer; contentType: string; cid: string; contentDisposition: string;
+    }> = [];
     let budget = MAX_EMAIL_IMAGE_BYTES;
     for (const f of rows) {
       const entry: EmailFile = { file_name: f.file_name, mime_type: f.mime_type, cid: null };
       files.push(entry);
       if (!f.mime_type.startsWith("image/") || attachments.length >= MAX_EMAIL_IMAGES) continue;
       const token = await getDriveToken();
-      if (!token) continue;
+      if (!token) {
+        console.error("image preview skipped (no Drive token)", f.id, f.file_name);
+        continue;
+      }
       const bytes = await driveDownload(token, f.drive_file_id);
-      if (!bytes || bytes.length > budget) continue;
+      if (!bytes) {
+        console.error("image preview skipped (Drive download failed)", f.id, f.file_name);
+        continue;
+      }
+      if (bytes.length > budget) {
+        console.error("image preview skipped (over email size budget)", f.id, f.file_name);
+        continue;
+      }
       budget -= bytes.length;
       entry.cid = `att-${f.id}@itsr`;
-      attachments.push({ filename: f.file_name, content: Buffer.from(bytes), contentType: f.mime_type, cid: entry.cid });
+      // contentDisposition "inline" + cid makes clients render a preview in
+      // the message body instead of treating the image as a download.
+      attachments.push({
+        filename: f.file_name, content: Buffer.from(bytes), contentType: f.mime_type,
+        cid: entry.cid, contentDisposition: "inline",
+      });
     }
     return { files, attachments };
   }

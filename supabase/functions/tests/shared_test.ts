@@ -1,7 +1,35 @@
 import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
-import { clientIp, corsHeaders, escapeHtml, normalizeEmployeeNumber } from "../_shared/http.ts";
+import { clientIp, corsHeaders, escapeHtml, isValidHost, normalizeEmployeeNumber, parsePort, readJsonObject, withErrorBoundary } from "../_shared/http.ts";
 import { buildEmail, type EventContext, type Settings } from "../_shared/notification_rules.ts";
 import { validateCreate, validateResetPassword, validateUpdate } from "../admin-users/validation.ts";
+import { authPassword, isPin, newPasswordError, plausibleLoginPassword } from "../_shared/password.ts";
+
+Deno.test("PIN policy: 4-6 digit PINs or 8+ character passwords", () => {
+  assert(isPin("1234") && isPin("12345") && isPin("123456"));
+  assert(!isPin("123") && !isPin("1234567") && !isPin("12a4"));
+  assertEquals(newPasswordError("1234"), null);
+  assertEquals(newPasswordError("54321"), null);
+  assertEquals(newPasswordError("123456"), null);
+  assertEquals(newPasswordError("longenough"), null);
+  assert(newPasswordError("123") !== null);
+  assert(newPasswordError("1234567") !== null);
+  assert(newPasswordError("short") !== null);
+  assert(plausibleLoginPassword("1234") && plausibleLoginPassword("legacy6"));
+  assert(!plausibleLoginPassword("12") && !plausibleLoginPassword("abc"));
+});
+
+Deno.test("PIN is HMAC-derived for Supabase Auth; passwords pass through", async () => {
+  const pepper = "p".repeat(32);
+  const a = await authPassword("1234", pepper);
+  assert(a.startsWith("pin1.") && a.length > 40, "long derived secret");
+  assertEquals(a, await authPassword("1234", pepper), "deterministic");
+  assert(a !== await authPassword("1235", pepper));
+  assert(a !== await authPassword("1234", "q".repeat(32)), "depends on the pepper");
+  assertEquals(await authPassword("longenough", undefined), "longenough");
+  let threw = false;
+  try { await authPassword("1234", undefined); } catch { threw = true; }
+  assert(threw, "PINs refused without PIN_PEPPER");
+});
 
 Deno.test("employee number normalisation", () => {
   assertEquals(normalizeEmployeeNumber(" emp001 "), "EMP001");
@@ -66,7 +94,7 @@ Deno.test("status change -> reporter; actor not emailed about own action", () =>
   const e = buildEmail(ctx({ event: "status_changed", actor: tech, payload: { old_status: "open", new_status: "in_progress" },
     ticket: { ...ticket, status: "in_progress", assignee: tech } }), settings)!;
   assertEquals(e.to, ["rina@example.test"]);
-  assert(e.subject.includes("Open → In Progress"));
+  assert(e.subject.includes("Menunggu → Diproses"));
 });
 
 Deno.test("comment by reporter -> assignee; by tech -> reporter", () => {
@@ -78,6 +106,20 @@ Deno.test("comment by reporter -> assignee; by tech -> reporter", () => {
 Deno.test("no configured addresses and no recipients -> null (nothing invented)", () => {
   const none: Settings = { it_support_group_email: null, manager_email: null, app_base_url: null };
   assertEquals(buildEmail(ctx({ activeItStaff: [] }), none), null);
+});
+
+Deno.test("HTML email is a boxed form with Indonesian labels and a button", () => {
+  const e = buildEmail(ctx({}), settings)!;
+  for (const label of ["Informasi Tiket", "No. Tiket", "Judul", "Status", "Prioritas", "Kategori", "Pelapor",
+                       "Ditangani oleh", "Deskripsi Masalah", "Buka Tiket"]) {
+    assert(e.html.includes(label), `missing ${label}`);
+  }
+  assert(e.html.includes("border:1px solid #e2e8f0"), "boxed cells");
+  assert(e.html.includes('href="https://itsr.example.test/#/tickets/tid"'));
+  assert(e.text.includes("No. Tiket:    ITSR-00007"));
+  assert(e.html.includes("Sistem developed by"), "developer credit");
+  assert(e.html.includes('href="https://api.whatsapp.com/send?phone=6282167472765&amp;text=Haii%20..%F0%9F%91%8B"'));
+  assert(e.text.includes("Sistem developed by Assyaref.dev"));
 });
 
 Deno.test("user-supplied content is escaped in HTML body", () => {
@@ -98,6 +140,11 @@ Deno.test("chat images are embedded inline by cid and listed in text", () => {
   assert(e.html.includes("error&lt;1&gt;.png"));
   assert(!e.html.includes("cid:null"));
   assert(e.text.includes("- error<1>.png") && e.text.includes("- log.pdf"));
+  // The chat image preview sits in the comment section, before the CTA —
+  // not buried after the message text at the very bottom of the email.
+  const imgAt = e.html.indexOf('<img src="cid:att-1@itsr"');
+  assert(e.html.indexOf("Komentar") < imgAt, "preview under the comment");
+  assert(imgAt < e.html.indexOf("Buka Tiket"), "preview before the CTA button");
 });
 
 Deno.test("image sent without text -> 'New image' email to the other side", () => {
@@ -121,6 +168,7 @@ Deno.test("admin create validation", () => {
   assert(!validateCreate({ employee_number: "EMP010", full_name: "x", email: "bad", role: "employee", password: "longenough" }).ok);
   assert(!validateCreate({ employee_number: "EMP010", full_name: "x", email: "a@b.co", role: "superuser", password: "longenough" }).ok);
   assert(!validateCreate({ employee_number: "EMP010", full_name: "x", email: "a@b.co", role: "employee", password: "short" }).ok);
+  assert(validateCreate({ employee_number: "EMP010", full_name: "x", email: "a@b.co", role: "employee", password: "1234" }).ok, "4-digit PIN");
 });
 
 Deno.test("admin update validation", () => {
@@ -185,4 +233,74 @@ Deno.test("PIN storage stays 4–5 digits so 6+ digit passwords keep working", a
   assert((await authPassword("1234", pepper)).startsWith("pin1."));
   assert((await authPassword("12345", pepper)).startsWith("pin1."));
   assertEquals(await authPassword("123456", pepper), "123456");
+});
+
+const post = (body: string) => new Request("https://x.test/f", { method: "POST", body });
+
+Deno.test("readJsonObject: only plain JSON objects are accepted", async () => {
+  assertEquals(await readJsonObject(post('{"a":1}')), { a: 1 });
+  assertEquals(await readJsonObject(post("null")), null);
+  assertEquals(await readJsonObject(post("[]")), null);
+  assertEquals(await readJsonObject(post('"x"')), null);
+  assertEquals(await readJsonObject(post("{bad")), null);
+  assertEquals(await readJsonObject(post("")), null);
+  assertEquals(await readJsonObject(post(JSON.stringify({ a: "x".repeat(100) })), 50), null);
+});
+
+Deno.test("parsePort: strict integer 1-65535", () => {
+  assertEquals(parsePort(587), 587);
+  assertEquals(parsePort("465"), 465);
+  assertEquals(parsePort(0), null);
+  assertEquals(parsePort(70000), null);
+  assertEquals(parsePort(25.5), null);
+  assertEquals(parsePort("abc"), null);
+  assertEquals(parsePort(null), null);
+});
+
+Deno.test("isValidHost rejects schemes, paths and spaces", () => {
+  assert(isValidHost("smtp.gmail.com"));
+  assert(isValidHost("10.0.0.5"));
+  assert(!isValidHost("https://smtp.gmail.com"));
+  assert(!isValidHost("smtp.gmail.com/x"));
+  assert(!isValidHost("smtp gmail.com"));
+  assert(!isValidHost(""));
+});
+
+Deno.test("withErrorBoundary turns exceptions into JSON 500 with CORS", async () => {
+  Deno.env.set("ALLOWED_ORIGINS", "https://app.test");
+  const h = withErrorBoundary("t", () => { throw new Error("boom"); });
+  const res = await h(new Request("https://x.test/f", { method: "POST", headers: { origin: "https://app.test" } }));
+  assertEquals(res.status, 500);
+  assertEquals(res.headers.get("Access-Control-Allow-Origin"), "https://app.test");
+  const body = await res.json();
+  assert(!JSON.stringify(body).includes("boom"));
+});
+
+import { checkUpload, driveMultipart, sanitizeFileName, sniffMime } from "../_shared/attachments.ts";
+
+Deno.test("attachments: type sniffing, size limit and safe names", () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
+  const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0]);
+  const pdf = new TextEncoder().encode("%PDF-1.7 ...");
+  assertEquals(sniffMime(png), "image/png");
+  assertEquals(sniffMime(jpg), "image/jpeg");
+  assertEquals(sniffMime(pdf), "application/pdf");
+  assertEquals(sniffMime(new TextEncoder().encode("<html>")), null);
+  const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
+  const ok = checkUpload("../../etc/foto laptop.png", b64(png));
+  assert(ok.ok && ok.name === "foto laptop.png" && ok.mime === "image/png");
+  assert(!checkUpload("evil.exe", btoa("MZ....")).ok, "unknown content refused");
+  assert(!checkUpload("x.png", "not base64!!").ok);
+  assertEquals(sanitizeFileName("", "application/pdf"), "lampiran.pdf");
+  assert(sanitizeFileName("a".repeat(300) + ".pdf", "application/pdf").endsWith(".pdf"));
+  assert(sanitizeFileName("a".repeat(300) + ".pdf", "application/pdf").length <= 120);
+});
+
+Deno.test("attachments: Drive multipart body", () => {
+  const { body, contentType } = driveMultipart({ name: "a.png" }, new Uint8Array([1, 2, 3]), "image/png", "B");
+  assertEquals(contentType, "multipart/related; boundary=B");
+  const text = new TextDecoder().decode(body);
+  assert(text.startsWith("--B\r\nContent-Type: application/json"));
+  assert(text.includes('{"name":"a.png"}'));
+  assert(text.endsWith("\r\n--B--\r\n"));
 });
