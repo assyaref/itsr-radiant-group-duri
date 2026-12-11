@@ -13,13 +13,13 @@
 // Optional: MAIL_FROM_NAME
 //
 // No hard-coded smtp.gmail.com. No GMAIL_USER / GMAIL_APP_PASSWORD dependency.
-import nodemailer from "npm:nodemailer@6.9.16";
 import { Buffer } from "node:buffer";
 import { bearerToken, corsHeaders, json } from "../_shared/http.ts";
 import { adminClient, verifyCaller } from "../_shared/supabase.ts";
 import { buildEmail, type EmailFile, type EventContext, type Person, type Settings } from "../_shared/notification_rules.ts";
 import { driveConfig, driveDownload, driveToken } from "../_shared/drive.ts";
 import { classifySendError, describeSendError, PermanentError } from "../_shared/smtp_errors.ts";
+import { sendMailChecked, smtpFrom, smtpTransport as sharedSmtpTransport } from "../_shared/smtp.ts";
 
 const PERSON = "id, full_name, email, is_active";
 
@@ -35,14 +35,8 @@ const REPORT_FILE_WINDOW_MS = 15 * 60 * 1000;
 interface AttachmentRow { id: string; file_name: string; mime_type: string; drive_file_id: string; created_at: string }
 const ATTACHMENT = "id, file_name, mime_type, drive_file_id, created_at";
 
-function smtpTransport(host: string | null, port: number | null, secure: boolean | null,
-  username: string | null, password: string | null) {
-  if (!host || !port || !username || !password) return null;
-  return nodemailer.createTransport({
-    host, port, secure: secure ?? false,
-    auth: { user: username, pass: password },
-  });
-}
+// Transport construction lives in _shared/smtp.ts (timeouts + envelope) so
+// ticket mail and credential mail hand off to Zimbra identically.
 
 Deno.serve(async (req) => {
   const headers = corsHeaders(req.headers.get("origin"), Deno.env.get("ALLOWED_ORIGINS"));
@@ -64,20 +58,14 @@ Deno.serve(async (req) => {
   const { data: pw } = await admin.rpc("get_smtp_password");
   const smtpPassword = typeof pw === "string" ? pw : null;
 
-  const transport = smtpTransport(
-    settingsRow?.smtp_host ?? null,
-    settingsRow?.smtp_port ?? null,
-    settingsRow?.smtp_secure ?? null,
-    settingsRow?.smtp_username ?? null,
-    smtpPassword,
-  );
+  const transport = sharedSmtpTransport(settingsRow, smtpPassword);
 
   if (!transport) {
     // Leave rows pending so nothing is lost once credentials are configured.
     return json({ error: "Email is not configured (SMTP settings incomplete)" }, 503, headers);
   }
 
-  const from = `"${settingsRow?.smtp_sender_name ?? Deno.env.get("MAIL_FROM_NAME") ?? "ITSR Radiant Group Duri"}" <${settingsRow?.smtp_sender_email ?? settingsRow?.smtp_username ?? ""}>`;
+  const from = smtpFrom(settingsRow, Deno.env.get("MAIL_FROM_NAME"));
 
   // Check the SMTP login BEFORE claiming anything: a wrong/revoked App Password
   // must not consume retry attempts of every queued notification.
@@ -261,9 +249,9 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      const info = await transport.sendMail({ from, to: email.to, cc: email.cc, subject: email.subject, text: email.text, html: email.html, attachments });
-      console.log("notification sent", row.id, row.event_type, "messageId", info.messageId,
-        "accepted", (info.accepted ?? []).length, "rejected", (info.rejected ?? []).length, "images", attachments.length);
+      const sent = await sendMailChecked(transport, { from, to: email.to, cc: email.cc, subject: email.subject, text: email.text, html: email.html, attachments });
+      console.log("notification sent", row.id, row.event_type, "messageId", sent.messageId,
+        "response", sent.response.slice(0, 160), "images", attachments.length);
       await rpcWithRetry("complete_notification", {
         p_id: row.id, p_status: "sent", p_error: null, p_recipients: email.to, p_cc: email.cc,
       });

@@ -25,7 +25,33 @@ export function smtpTransport(row: SmtpSettingsRow | null, password: string | nu
     connectionTimeout: 10_000,
     greetingTimeout: 10_000,
     socketTimeout: 25_000,
+    // The envelope sender must be the authenticated mailbox itself. With
+    // `secure: false` on port 587 the server does STARTTLS, but some Zimbra
+    // setups then reject/queue mail whose MAIL FROM differs from the login
+    // or whose From is a bare display-name address.
+    envelope: { from: row.smtp_sender_email ?? row.smtp_username },
   });
+}
+
+/**
+ * Sends one message and returns the nodemailer info. Throws when the server
+ * rejected every recipient or the SMTP conversation failed — "accepted by
+ * the submission server" alone is not treated as delivered. Callers surface
+ * the described error so a silent quarantine/reject is visible.
+ */
+export async function sendMailChecked(
+  transport: ReturnType<typeof smtpTransport>,
+  mail: Parameters<NonNullable<typeof transport>["sendMail"]>[0],
+): Promise<{ response: string; messageId: string }> {
+  if (!transport) throw new Error("SMTP transport not configured");
+  const info = await transport.sendMail(mail);
+  const rejected = (info.rejected ?? []) as string[];
+  if (rejected.length) {
+    const err = new Error(`SMTP rejected recipient(s): ${rejected.join(", ")}`) as Error & { responseCode?: number };
+    err.responseCode = 550;
+    throw err;
+  }
+  return { response: String(info.response ?? ""), messageId: String(info.messageId ?? "") };
 }
 
 export function smtpFrom(row: SmtpSettingsRow | null, fallbackName?: string | null): string {

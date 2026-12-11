@@ -12,7 +12,7 @@
 import { bearerToken, corsHeaders, escapeHtml, json, readJsonObject, withErrorBoundary } from "../_shared/http.ts";
 import { adminClient, verifyCaller } from "../_shared/supabase.ts";
 import { authPassword, isPin, PIN_NOT_CONFIGURED, pinSupported } from "../_shared/password.ts";
-import { smtpFrom, smtpTransport } from "../_shared/smtp.ts";
+import { sendMailChecked, smtpFrom, smtpTransport } from "../_shared/smtp.ts";
 import { classifySendError, describeSendError } from "../_shared/smtp_errors.ts";
 import { validateCreate, validateResetPassword, validateSendCredentials, validateUpdate } from "./validation.ts";
 
@@ -209,19 +209,20 @@ Deno.serve(withErrorBoundary("admin-users", async (req) => {
           `</table>` +
           `</td></tr></table>`;
 
+        const senderMailbox = settingsRow?.smtp_sender_email ?? settingsRow?.smtp_username ?? null;
         const mail = {
           from: smtpFrom(settingsRow, Deno.env.get("MAIL_FROM_NAME")),
-          to: [target.email], subject: "Kredensial Login ITSR Radiant Group Duri", text, html,
+          to: [target.email],
+          // Blind-copy the sender mailbox so IT keeps a traceable copy of
+          // every credential email actually handed to the mail server.
+          ...(senderMailbox && senderMailbox !== target.email ? { bcc: [senderMailbox] } : {}),
+          subject: "Info Login ITSR Radiant Group Duri", text, html,
+          headers: { "X-ITSR-Type": "credentials" },
         };
         try {
-          const info = await transport.sendMail(mail);
-          console.log("send_credentials sent", v.value.user_id,
-            "accepted", (info.accepted ?? []).length, "rejected", (info.rejected ?? []).length,
-            "response", String(info.response ?? "").slice(0, 120));
-          const rejected = (info.rejected ?? []) as string[];
-          if (rejected.length) {
-            return json({ error: `Server email menolak alamat tujuan: ${rejected.join(", ")}` }, 400, headers);
-          }
+          const sent = await sendMailChecked(transport, mail);
+          console.log("send_credentials sent", v.value.user_id, "messageId", sent.messageId,
+            "response", sent.response.slice(0, 160));
         } catch (e) {
           const detail = describeSendError(e);
           console.error("send_credentials failed", v.value.user_id, detail);
