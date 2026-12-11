@@ -18,6 +18,13 @@ export function smtpTransport(row: SmtpSettingsRow | null, password: string | nu
   return nodemailer.createTransport({
     host: row.smtp_host, port: row.smtp_port, secure: row.smtp_secure ?? false,
     auth: { user: row.smtp_username, pass: password },
+    // Without explicit timeouts a stalled greeting/relay hangs until the
+    // Edge Function gateway kills the request, which the client sees as a
+    // status-0 failure with no error detail. Fail fast instead so the real
+    // SMTP error can be reported (and retried) by the caller.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 25_000,
   });
 }
 

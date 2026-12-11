@@ -209,14 +209,25 @@ Deno.serve(withErrorBoundary("admin-users", async (req) => {
           `</table>` +
           `</td></tr></table>`;
 
+        const mail = {
+          from: smtpFrom(settingsRow, Deno.env.get("MAIL_FROM_NAME")),
+          to: [target.email], subject: "Kredensial Login ITSR Radiant Group Duri", text, html,
+        };
         try {
-          await transport.sendMail({
-            from: smtpFrom(settingsRow, Deno.env.get("MAIL_FROM_NAME")),
-            to: [target.email], subject: "Kredensial Login ITSR Radiant Group Duri", text, html,
-          });
+          const info = await transport.sendMail(mail);
+          console.log("send_credentials sent", v.value.user_id,
+            "accepted", (info.accepted ?? []).length, "rejected", (info.rejected ?? []).length,
+            "response", String(info.response ?? "").slice(0, 120));
+          const rejected = (info.rejected ?? []) as string[];
+          if (rejected.length) {
+            return json({ error: `Server email menolak alamat tujuan: ${rejected.join(", ")}` }, 400, headers);
+          }
         } catch (e) {
-          console.error("send_credentials failed", v.value.user_id, describeSendError(e));
-          return json({ error: "Gagal mengirim email. Coba lagi nanti." },
+          const detail = describeSendError(e);
+          console.error("send_credentials failed", v.value.user_id, detail);
+          // Surface the SMTP rejection so the admin sees WHY (relay denied,
+          // mailbox unknown, timeout) instead of a generic/status-0 error.
+          return json({ error: `Gagal mengirim email: ${detail}` },
             classifySendError(e) === "permanent" ? 400 : 502, headers);
         }
         return json({ ok: true }, 200, headers);
