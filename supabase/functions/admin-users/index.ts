@@ -172,14 +172,42 @@ Deno.serve(withErrorBoundary("admin-users", async (req) => {
           "",
           "— ITSR Radiant Group Duri (automated message, please do not reply)",
         ].join("\n");
-        const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1f2937">` +
-          `<p>Halo ${escapeHtml(target.full_name)},</p>` +
-          `<p>Berikut kredensial login aplikasi ITSR Radiant Group Duri:</p>` +
-          (loginUrl ? `<p>Login: <a href="${escapeHtml(loginUrl)}">${escapeHtml(loginUrl)}</a></p>` : "") +
-          `<p>Employee Number: <strong>${escapeHtml(target.employee_number)}</strong><br>` +
-          `Password: <strong>${escapeHtml(password)}</strong></p>` +
-          `<p>Silakan login dan segera ganti password Anda demi keamanan.</p>` +
-          `<p style="color:#6b7280">— ITSR Radiant Group Duri (automated message, please do not reply)</p></div>`;
+        const credRow = (label: string, value: string) =>
+          `<tr>` +
+          `<td style="width:150px;padding:10px 14px;background-color:#f8fafc;border:1px solid #e2e8f0;font-size:13px;color:#64748b;vertical-align:top">${label}</td>` +
+          `<td style="padding:10px 14px;border:1px solid #e2e8f0;font-size:15px;font-weight:700;color:#111827;font-family:Consolas,Menlo,monospace;letter-spacing:0.02em">${escapeHtml(value)}</td>` +
+          `</tr>`;
+        const html =
+          `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#eef2f7;padding:24px 12px">` +
+          `<tr><td align="center">` +
+          `<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;font-family:Arial,sans-serif">` +
+          `<tr><td style="background-color:#123a5f;padding:18px 24px">` +
+          `<div style="font-size:16px;font-weight:700;color:#ffffff">ITSR Radiant Group Duri</div>` +
+          `<div style="font-size:12px;color:#bfdbfe;margin-top:2px">Sistem Informasi IT Support — Kredensial Login</div>` +
+          `</td></tr>` +
+          `<tr><td style="padding:24px">` +
+          `<div style="font-size:16px;font-weight:700;color:#111827">Halo ${escapeHtml(target.full_name)},</div>` +
+          `<p style="font-size:14px;line-height:1.6;color:#374151;margin:10px 0 0">Berikut kredensial login aplikasi ITSR Radiant Group Duri untuk Anda:</p>` +
+          `<div style="font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#2563eb;margin:22px 0 8px">Informasi Login</div>` +
+          `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">` +
+          credRow("Employee Number", target.employee_number) +
+          credRow("Password", password) +
+          `</table>` +
+          (loginUrl
+            ? `<div style="text-align:center;margin:24px 0 4px">` +
+              `<a href="${escapeHtml(loginUrl)}" style="display:inline-block;background-color:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;padding:12px 28px;border-radius:8px">Login ke Aplikasi</a>` +
+              `<div style="font-size:12px;color:#94a3b8;margin-top:8px">${escapeHtml(loginUrl)}</div></div>`
+            : "") +
+          `<div style="padding:12px 16px;background-color:#fffbeb;border:1px solid #e2e8f0;border-left:4px solid #d97706;border-radius:8px;font-size:13px;line-height:1.6;color:#92400e;margin-top:20px">` +
+          `Demi keamanan, silakan login dan <strong>segera ganti password Anda</strong> setelah login pertama. Jangan bagikan kredensial ini kepada siapa pun.</div>` +
+          `</td></tr>` +
+          `<tr><td style="padding:16px 24px;border-top:1px solid #e2e8f0;background-color:#f8fafc;text-align:center">` +
+          `<div style="font-size:12px;color:#94a3b8">Email otomatis dari ITSR Radiant Group Duri — mohon tidak membalas email ini.</div>` +
+          `<div style="font-size:12px;color:#94a3b8;margin-top:4px">Sistem developed by ` +
+          `<a href="https://api.whatsapp.com/send?phone=6282167472765&amp;text=Haii%20..%F0%9F%91%8B" style="color:#2563eb;text-decoration:none">Assyaref.dev</a></div>` +
+          `</td></tr>` +
+          `</table>` +
+          `</td></tr></table>`;
 
         try {
           await transport.sendMail({
