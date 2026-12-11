@@ -11,7 +11,25 @@ import '../../utils/error_messages.dart';
 import '../../utils/formatters.dart';
 import '../../utils/validators.dart';
 import '../../widgets/common.dart';
+import 'share_credentials_sheet.dart';
 import 'user_import_dialog.dart';
+
+/// Payload returned by [_UserDialog] after a successful create so the caller
+/// can immediately offer to share the new user's credentials.
+class _CreatedShare {
+  const _CreatedShare({
+    required this.id,
+    required this.employeeNumber,
+    required this.fullName,
+    required this.email,
+    required this.password,
+  });
+  final String id;
+  final String employeeNumber;
+  final String fullName;
+  final String email;
+  final String password;
+}
 
 /// Administrator: employees, roles, IT Support staff, activation, passwords.
 /// All writes go through the `admin-users` Edge Function, which re-checks the
@@ -35,8 +53,23 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'add_user_fab',
-        onPressed: () =>
-            showDialog(context: context, builder: (_) => const _UserDialog()),
+        onPressed: () async {
+          final share = await showDialog<_CreatedShare>(
+            context: context,
+            builder: (_) => const _UserDialog(),
+          );
+          if (share == null || !context.mounted) return;
+          await showShareCredentialsSheet(
+            context,
+            ref,
+            userId: share.id,
+            fullName: share.fullName,
+            email: share.email,
+            employeeNumber: share.employeeNumber,
+            password: share.password,
+            appBaseUrl: ref.read(appSettingsProvider).valueOrNull?.appBaseUrl,
+          );
+        },
         icon: const Icon(Icons.person_add),
         label: const Text('Add user'),
       ),
@@ -192,15 +225,38 @@ class _UserTile extends ConsumerWidget {
     try {
       await ref.read(adminActionsProvider).resetPassword(user.id, pw);
       if (context.mounted) {
-        showSnack(
+        await showShareCredentialsSheet(
           context,
-          'Password reset. Share the new password with ${user.fullName} securely.',
+          ref,
+          userId: user.id,
+          fullName: user.fullName,
+          email: user.email,
+          employeeNumber: user.employeeNumber,
+          password: pw,
+          appBaseUrl: ref.read(appSettingsProvider).valueOrNull?.appBaseUrl,
         );
       }
     } catch (e) {
       if (context.mounted) showSnack(context, friendlyError(e), error: true);
     }
   }
+
+  /// Share an existing user's credentials. Their current password is unknown
+  /// to the admin, so the initial password is their employee number (they can
+  /// change it themselves after login); the sheet warns when that number is
+  /// not a usable password and offers Reset password instead.
+  Future<void> _shareCredentials(BuildContext context, WidgetRef ref) =>
+      showShareCredentialsSheet(
+        context,
+        ref,
+        userId: user.id,
+        fullName: user.fullName,
+        email: user.email,
+        employeeNumber: user.employeeNumber,
+        password: user.employeeNumber,
+        appBaseUrl: ref.read(appSettingsProvider).valueOrNull?.appBaseUrl,
+        onRequestResetPassword: () => _resetPassword(context, ref),
+      );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Card(
@@ -238,6 +294,8 @@ class _UserTile extends ConsumerWidget {
                       context: context,
                       builder: (_) => _UserDialog(existing: user),
                     );
+                  case 'share':
+                    _shareCredentials(context, ref);
                   case 'password':
                     _resetPassword(context, ref);
                   case 'active':
@@ -248,6 +306,10 @@ class _UserTile extends ConsumerWidget {
                 const PopupMenuItem(
                   value: 'edit',
                   child: Text('Edit details / role'),
+                ),
+                const PopupMenuItem(
+                  value: 'share',
+                  child: Text('Bagikan kredensial'),
                 ),
                 const PopupMenuItem(
                   value: 'password',
@@ -316,7 +378,9 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
       final actions = ref.read(adminActionsProvider);
       if (_editing) {
         final e = widget.existing!;
+        final newNumber = Validators.normalizeEmployeeNumber(_number.text);
         final changes = <String, dynamic>{
+          if (newNumber != e.employeeNumber) 'employee_number': newNumber,
           if (_name.text.trim() != e.fullName) 'full_name': _name.text.trim(),
           if (_email.text.trim().toLowerCase() != e.email)
             'email': _email.text.trim().toLowerCase(),
@@ -326,9 +390,27 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
             'phone_number': _phone.text.trim(),
           if (_role != e.role) 'role': _role,
         };
-        if (changes.isNotEmpty) await actions.updateUser(e.id, changes);
+        if (changes.isNotEmpty) {
+          if (newNumber != e.employeeNumber) {
+            final ok = await showConfirmDialog(
+              context,
+              title: 'Ubah employee number?',
+              message:
+                  'Login ID ${e.fullName} akan berubah dari '
+                  '${e.employeeNumber} menjadi $newNumber. User harus '
+                  'login dengan nomor yang baru.',
+              confirmLabel: 'Ubah nomor',
+            );
+            if (!ok || !mounted) return;
+          }
+          await actions.updateUser(e.id, changes);
+        }
+        if (mounted) {
+          Navigator.pop(context);
+          showSnack(context, 'User updated');
+        }
       } else {
-        await actions.createUser(
+        final newId = await actions.createUser(
           employeeNumber: Validators.normalizeEmployeeNumber(_number.text),
           fullName: _name.text.trim(),
           email: _email.text.trim().toLowerCase(),
@@ -337,10 +419,18 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
           phoneNumber: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
           password: _password.text,
         );
-      }
-      if (mounted) {
-        Navigator.pop(context);
-        showSnack(context, _editing ? 'User updated' : 'User created');
+        if (mounted) {
+          Navigator.pop(
+            context,
+            _CreatedShare(
+              id: newId,
+              employeeNumber: Validators.normalizeEmployeeNumber(_number.text),
+              fullName: _name.text.trim(),
+              email: _email.text.trim().toLowerCase(),
+              password: _password.text,
+            ),
+          );
+        }
       }
     } catch (e) {
       if (mounted) showSnack(context, friendlyError(e), error: true);
@@ -362,10 +452,11 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
             children: [
               TextFormField(
                 controller: _number,
-                enabled: !_editing && !_busy,
+                enabled: !_busy,
                 textCapitalization: TextCapitalization.characters,
                 decoration: const InputDecoration(
                   labelText: 'Employee number *',
+                  helperText: 'Dipakai sebagai ID login',
                 ),
                 validator: Validators.employeeNumber,
               ),

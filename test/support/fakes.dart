@@ -315,7 +315,7 @@ class FakeAdminRepository implements AdminRepository {
     int sortOrder,
   ) async => calls.add('createCategory:$name');
   @override
-  Future<void> createUser({
+  Future<String> createUser({
     required String employeeNumber,
     required String fullName,
     required String email,
@@ -323,7 +323,14 @@ class FakeAdminRepository implements AdminRepository {
     required String role,
     String? phoneNumber,
     required String password,
-  }) async => calls.add('createUser:$employeeNumber:$role');
+  }) async {
+    calls.add('createUser:$employeeNumber:$role');
+    return 'new-user-id';
+  }
+
+  @override
+  Future<void> sendCredentialsEmail(String userId, String password) async =>
+      calls.add('sendCredentials:$userId');
   @override
   Future<AppSettingsModel> fetchSettings() async =>
       const AppSettingsModel(notificationsEnabled: true);

@@ -1,7 +1,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import { clientIp, corsHeaders, escapeHtml, isValidHost, normalizeEmployeeNumber, parsePort, readJsonObject, withErrorBoundary } from "../_shared/http.ts";
 import { buildEmail, type EventContext, type Settings } from "../_shared/notification_rules.ts";
-import { validateCreate, validateResetPassword, validateUpdate } from "../admin-users/validation.ts";
+import { validateCreate, validateResetPassword, validateSendCredentials, validateUpdate } from "../admin-users/validation.ts";
 import { authPassword, isPin, newPasswordError, plausibleLoginPassword } from "../_shared/password.ts";
 
 Deno.test("PIN policy: 4-6 digit PINs or 8+ character passwords", () => {
@@ -177,6 +177,26 @@ Deno.test("admin update validation", () => {
   const r = validateUpdate({ user_id: "10000000-0000-0000-0000-000000000001", role: "it_support", is_active: false });
   assert(r.ok && r.value.changes.role === "it_support" && r.value.changes.is_active === false);
   assert(!validateUpdate({ user_id: "10000000-0000-0000-0000-000000000001", is_active: "no" }).ok);
+});
+
+Deno.test("admin update validation: employee number edit", () => {
+  const id = "10000000-0000-0000-0000-000000000001";
+  const only = validateUpdate({ user_id: id, employee_number: "emp099" });
+  assert(only.ok && only.value.changes.employee_number === "EMP099", "only-change is accepted + normalized");
+  const mixed = validateUpdate({ user_id: id, employee_number: "AB12", full_name: "Renamed" });
+  assert(mixed.ok && mixed.value.changes.full_name === "Renamed");
+  assert(!validateUpdate({ user_id: id, employee_number: "bad number!" }).ok);
+  assert(!validateUpdate({ user_id: id, employee_number: "A" }).ok);
+  assert(!validateUpdate({ user_id: id, employee_number: 12345 }).ok);
+});
+
+Deno.test("admin send_credentials validation", () => {
+  const id = "10000000-0000-0000-0000-000000000001";
+  assert(validateSendCredentials({ user_id: id, password: "EMP001" }).ok, "employee number as initial password");
+  assert(validateSendCredentials({ user_id: id, password: "1234" }).ok, "PIN");
+  assert(!validateSendCredentials({ user_id: id, password: "AB1" }).ok, "too short");
+  assert(!validateSendCredentials({ user_id: "nope", password: "longenough" }).ok);
+  assert(!validateSendCredentials({ user_id: id }).ok);
 });
 
 Deno.test("admin reset_password validation", () => {

@@ -24,7 +24,7 @@ class AdminActions {
   AdminActions(this._ref);
   final Ref _ref;
 
-  Future<void> createUser({
+  Future<String> createUser({
     required String employeeNumber,
     required String fullName,
     required String email,
@@ -33,7 +33,7 @@ class AdminActions {
     String? phoneNumber,
     required String password,
   }) async {
-    await _ref
+    final id = await _ref
         .read(adminRepositoryProvider)
         .createUser(
           employeeNumber: employeeNumber,
@@ -45,7 +45,11 @@ class AdminActions {
           password: password,
         );
     _ref.invalidate(usersProvider);
+    return id;
   }
+
+  Future<void> sendCredentialsEmail(String userId, String password) =>
+      _ref.read(adminRepositoryProvider).sendCredentialsEmail(userId, password);
 
   Future<void> updateUser(String userId, Map<String, dynamic> changes) async {
     await _ref.read(adminRepositoryProvider).updateUser(userId, changes);

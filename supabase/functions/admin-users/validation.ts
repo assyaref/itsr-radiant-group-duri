@@ -30,7 +30,7 @@ export function validateCreate(b: Record<string, unknown>): Result<CreateInput> 
 
 export interface UpdateInput {
   user_id: string;
-  changes: Partial<{ full_name: string; email: string; department: string; role: Role; phone_number: string | null; is_active: boolean }>;
+  changes: Partial<{ employee_number: string; full_name: string; email: string; department: string; role: Role; phone_number: string | null; is_active: boolean }>;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,6 +39,11 @@ export function validateUpdate(b: Record<string, unknown>): Result<UpdateInput> 
   const user_id = str(b.user_id);
   if (!UUID_RE.test(user_id)) return { ok: false, error: "Invalid user id" };
   const changes: UpdateInput["changes"] = {};
+  if (b.employee_number !== undefined) {
+    const v = normalizeEmployeeNumber(b.employee_number);
+    if (!v) return { ok: false, error: "Employee number must be 2–20 letters/digits" };
+    changes.employee_number = v;
+  }
   if (b.full_name !== undefined) {
     const v = str(b.full_name);
     if (!v || v.length > 120) return { ok: false, error: "Full name is required" };
@@ -62,6 +67,20 @@ export function validateUpdate(b: Record<string, unknown>): Result<UpdateInput> 
   }
   if (Object.keys(changes).length === 0) return { ok: false, error: "Nothing to update" };
   return { ok: true, value: { user_id, changes } };
+}
+
+export interface SendCredentialsInput { user_id: string; password: string }
+
+/** Credentials email: same rules as reset — the password being shared must
+ *  itself satisfy the new-password policy (so an employee number used as the
+ *  initial password must be a valid PIN or >= 6 characters). */
+export function validateSendCredentials(b: Record<string, unknown>): Result<SendCredentialsInput> {
+  const user_id = str(b.user_id);
+  if (!UUID_RE.test(user_id)) return { ok: false, error: "Invalid user id" };
+  const password = typeof b.password === "string" ? b.password : "";
+  const pwError = newPasswordError(password);
+  if (pwError) return { ok: false, error: pwError };
+  return { ok: true, value: { user_id, password } };
 }
 
 export interface ResetPasswordInput { user_id: string; password: string }

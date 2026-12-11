@@ -8,7 +8,9 @@ import '../models/user_model.dart';
 /// administrator server-side. Categories and settings are protected by RLS.
 abstract class AdminRepository {
   Future<List<UserModel>> fetchUsers();
-  Future<void> createUser({
+
+  /// Creates the user and returns the new profile id.
+  Future<String> createUser({
     required String employeeNumber,
     required String fullName,
     required String email,
@@ -17,6 +19,10 @@ abstract class AdminRepository {
     String? phoneNumber,
     required String password,
   });
+
+  /// Emails [password] (the admin-supplied credential being shared) to the
+  /// user's profile email via the admin-users function.
+  Future<void> sendCredentialsEmail(String userId, String password);
   Future<void> updateUser(String userId, Map<String, dynamic> changes);
   Future<void> resetPassword(String userId, String password);
 
@@ -62,7 +68,7 @@ class SupabaseAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<void> createUser({
+  Future<String> createUser({
     required String employeeNumber,
     required String fullName,
     required String email,
@@ -70,14 +76,28 @@ class SupabaseAdminRepository implements AdminRepository {
     required String role,
     String? phoneNumber,
     required String password,
-  }) => _call({
-    'action': 'create',
-    'employee_number': employeeNumber,
-    'full_name': fullName,
-    'email': email,
-    'department': department,
-    'role': role,
-    'phone_number': phoneNumber,
+  }) async {
+    final res = await _client.functions.invoke(
+      'admin-users',
+      body: {
+        'action': 'create',
+        'employee_number': employeeNumber,
+        'full_name': fullName,
+        'email': email,
+        'department': department,
+        'role': role,
+        'phone_number': phoneNumber,
+        'password': password,
+      },
+    );
+    final data = res.data;
+    return data is Map && data['id'] is String ? data['id'] as String : '';
+  }
+
+  @override
+  Future<void> sendCredentialsEmail(String userId, String password) => _call({
+    'action': 'send_credentials',
+    'user_id': userId,
     'password': password,
   });
 

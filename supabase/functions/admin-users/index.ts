@@ -4,12 +4,17 @@
 //
 // Actions (POST JSON):
 //   { action: "create", employee_number, full_name, email, department, role, phone_number?, password }
-//   { action: "update", user_id, full_name?, email?, department?, role?, phone_number?, is_active? }
+//   { action: "update", user_id, employee_number?, full_name?, email?, department?, role?, phone_number?, is_active? }
 //   { action: "reset_password", user_id, password }
-import { bearerToken, corsHeaders, json, readJsonObject, withErrorBoundary } from "../_shared/http.ts";
+//   { action: "send_credentials", user_id, password }  (emails the user their
+//     login credentials; password is supplied by the admin UI — freshly reset
+//     ones, or the employee number used as the initial password)
+import { bearerToken, corsHeaders, escapeHtml, json, readJsonObject, withErrorBoundary } from "../_shared/http.ts";
 import { adminClient, verifyCaller } from "../_shared/supabase.ts";
 import { authPassword, isPin, PIN_NOT_CONFIGURED, pinSupported } from "../_shared/password.ts";
-import { validateCreate, validateResetPassword, validateUpdate } from "./validation.ts";
+import { smtpFrom, smtpTransport } from "../_shared/smtp.ts";
+import { classifySendError, describeSendError } from "../_shared/smtp_errors.ts";
+import { validateCreate, validateResetPassword, validateSendCredentials, validateUpdate } from "./validation.ts";
 
 Deno.serve(withErrorBoundary("admin-users", async (req) => {
   const headers = corsHeaders(req.headers.get("origin"), Deno.env.get("ALLOWED_ORIGINS"));
@@ -78,11 +83,19 @@ Deno.serve(withErrorBoundary("admin-users", async (req) => {
         if (!v.ok) return json({ error: v.error }, 400, headers);
         const { user_id, changes } = v.value;
 
-        const { data: target } = await admin.from("profiles").select("id, role, is_active, email")
+        const { data: target } = await admin.from("profiles").select("id, role, is_active, email, employee_number")
           .eq("id", user_id).maybeSingle();
         if (!target) return json({ error: "User not found" }, 404, headers);
 
         if (target.role === "superadmin") return lockedResponse();
+
+        // Employee number is the login identifier: refuse duplicates up front
+        // (the DB unique index is the backstop, mapped to 409 below).
+        if (changes.employee_number && changes.employee_number !== target.employee_number) {
+          const { count: dupNo } = await admin.from("profiles").select("id", { count: "exact", head: true })
+            .eq("employee_number", changes.employee_number).neq("id", user_id);
+          if ((dupNo ?? 0) > 0) return json({ error: "Employee number is already in use" }, 409, headers);
+        }
         if (changes.role === "superadmin") return json({ error: "Invalid role" }, 400, headers);
         const demoting = changes.role !== undefined && changes.role !== "administrator" && target.role === "administrator";
         const deactivating = changes.is_active === false && target.is_active;
@@ -106,7 +119,12 @@ Deno.serve(withErrorBoundary("admin-users", async (req) => {
           if (error) return json({ error: error.message }, 400, headers);
         }
         const { error: uErr } = await admin.from("profiles").update(changes).eq("id", user_id);
-        if (uErr) return json({ error: uErr.message }, 400, headers);
+        if (uErr) {
+          if (uErr.code === "23505") {
+            return json({ error: "Employee number or email is already in use" }, 409, headers);
+          }
+          return json({ error: uErr.message }, 400, headers);
+        }
         return json({ ok: true }, 200, headers);
       }
 
@@ -120,6 +138,59 @@ Deno.serve(withErrorBoundary("admin-users", async (req) => {
           password: await authPassword(v.value.password, Deno.env.get("PIN_PEPPER")),
         });
         if (error) return json({ error: error.message }, 400, headers);
+        return json({ ok: true }, 200, headers);
+      }
+
+      case "send_credentials": {
+        const v = validateSendCredentials(body);
+        if (!v.ok) return json({ error: v.error }, 400, headers);
+        const { data: target } = await admin.from("profiles")
+          .select("id, role, is_active, email, full_name, employee_number")
+          .eq("id", v.value.user_id).maybeSingle();
+        if (!target) return json({ error: "User not found" }, 404, headers);
+        if (target.role === "superadmin") return lockedResponse();
+        if (!target.is_active) return json({ error: "User is deactivated" }, 400, headers);
+
+        const { data: settingsRow } = await admin.from("app_settings")
+          .select("smtp_host, smtp_port, smtp_secure, smtp_username, smtp_sender_name, smtp_sender_email, app_base_url")
+          .eq("id", true).single();
+        const { data: pw } = await admin.rpc("get_smtp_password");
+        const transport = smtpTransport(settingsRow, typeof pw === "string" ? pw : null);
+        if (!transport) return json({ error: "Email is not configured (SMTP settings incomplete)" }, 503, headers);
+
+        const loginUrl = settingsRow?.app_base_url?.replace(/\/+$/, "") || null;
+        const password = v.value.password; // never logged
+        const text = [
+          `Halo ${target.full_name},`,
+          "",
+          "Berikut kredensial login aplikasi ITSR Radiant Group Duri:",
+          ...(loginUrl ? [`Login: ${loginUrl}`] : []),
+          `Employee Number: ${target.employee_number}`,
+          `Password: ${password}`,
+          "",
+          "Silakan login dan segera ganti password Anda demi keamanan.",
+          "",
+          "— ITSR Radiant Group Duri (automated message, please do not reply)",
+        ].join("\n");
+        const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1f2937">` +
+          `<p>Halo ${escapeHtml(target.full_name)},</p>` +
+          `<p>Berikut kredensial login aplikasi ITSR Radiant Group Duri:</p>` +
+          (loginUrl ? `<p>Login: <a href="${escapeHtml(loginUrl)}">${escapeHtml(loginUrl)}</a></p>` : "") +
+          `<p>Employee Number: <strong>${escapeHtml(target.employee_number)}</strong><br>` +
+          `Password: <strong>${escapeHtml(password)}</strong></p>` +
+          `<p>Silakan login dan segera ganti password Anda demi keamanan.</p>` +
+          `<p style="color:#6b7280">— ITSR Radiant Group Duri (automated message, please do not reply)</p></div>`;
+
+        try {
+          await transport.sendMail({
+            from: smtpFrom(settingsRow, Deno.env.get("MAIL_FROM_NAME")),
+            to: [target.email], subject: "Kredensial Login ITSR Radiant Group Duri", text, html,
+          });
+        } catch (e) {
+          console.error("send_credentials failed", v.value.user_id, describeSendError(e));
+          return json({ error: "Gagal mengirim email. Coba lagi nanti." },
+            classifySendError(e) === "permanent" ? 400 : 502, headers);
+        }
         return json({ ok: true }, 200, headers);
       }
 
