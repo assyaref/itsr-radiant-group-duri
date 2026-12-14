@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../constants/app_constants.dart';
 import '../models/ticket_model.dart';
+import '../providers/admin_provider.dart';
 import '../providers/tickets_provider.dart';
 import '../utils/formatters.dart';
 import 'common.dart';
@@ -18,6 +19,7 @@ class TicketListView extends ConsumerStatefulWidget {
     super.key,
     required this.scope,
     this.showAssigneeFilter = false,
+    this.showReporterFilter = false,
     this.emptyTitle = 'No tickets yet',
     this.emptyMessage,
     this.emptyAction,
@@ -25,6 +27,9 @@ class TicketListView extends ConsumerStatefulWidget {
 
   final TicketScope scope;
   final bool showAssigneeFilter;
+
+  /// Show a "Ticketing by" (reporter) dropdown — Support Queue only.
+  final bool showReporterFilter;
   final String emptyTitle;
   final String? emptyMessage;
   final Widget? emptyAction;
@@ -95,6 +100,11 @@ class _TicketListViewState extends ConsumerState<TicketListView> {
           value: filter.assignee,
           options: const {'unassigned': 'Unassigned', 'me': 'Assigned to me'},
           onChanged: (v) => _apply(filter.copyWith(assignee: () => v)),
+        ),
+      if (widget.showReporterFilter)
+        _ReporterDropdown(
+          value: filter.reporter,
+          onChanged: (v) => _apply(filter.copyWith(reporter: () => v)),
         ),
     ];
 
@@ -218,6 +228,36 @@ class _TicketListViewState extends ConsumerState<TicketListView> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// "Ticketing by" reporter picker. Options come from the profiles list
+/// (staff may read all profiles under RLS); deactivated reporters stay
+/// available so their historical tickets remain filterable.
+class _ReporterDropdown extends ConsumerWidget {
+  const _ReporterDropdown({required this.value, required this.onChanged});
+  final String? value;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final users = ref.watch(usersProvider).valueOrNull ?? const [];
+    final options = <String, String>{
+      for (final u in users)
+        u.id: u.fullName.trim().isNotEmpty
+            ? u.fullName.trim()
+            : (u.employeeNumber.isNotEmpty ? u.employeeNumber : u.email),
+    };
+    // Keep a previously chosen reporter selectable even while users load.
+    if (value != null && !options.containsKey(value)) {
+      options[value!] = 'Selected reporter';
+    }
+    return _Dropdown(
+      label: 'Ticketing by',
+      value: value,
+      options: options,
+      onChanged: onChanged,
     );
   }
 }

@@ -19,6 +19,9 @@ class TicketFilter {
 
   /// Only for [TicketScope.queue]: 'unassigned', 'me', or null (all).
   final String? assignee;
+
+  /// Reporter profile id ("ticketing by"), or null for all reporters.
+  final String? reporter;
   final List<String>? statusIn;
 
   const TicketFilter({
@@ -26,6 +29,7 @@ class TicketFilter {
     this.status,
     this.priority,
     this.assignee,
+    this.reporter,
     this.statusIn,
   });
 
@@ -34,12 +38,14 @@ class TicketFilter {
     String? Function()? status,
     String? Function()? priority,
     String? Function()? assignee,
+    String? Function()? reporter,
     List<String>? Function()? statusIn,
   }) => TicketFilter(
     search: search ?? this.search,
     status: status != null ? status() : this.status,
     priority: priority != null ? priority() : this.priority,
     assignee: assignee != null ? assignee() : this.assignee,
+    reporter: reporter != null ? reporter() : this.reporter,
     statusIn: statusIn != null ? statusIn() : this.statusIn,
   );
 
@@ -50,6 +56,7 @@ class TicketFilter {
       other.status == status &&
       other.priority == priority &&
       other.assignee == assignee &&
+      other.reporter == reporter &&
       sameStatusGroup(other.statusIn, statusIn);
 
   static bool sameStatusGroup(List<String>? a, List<String>? b) {
@@ -67,6 +74,7 @@ class TicketFilter {
     status,
     priority,
     assignee,
+    reporter,
     Object.hashAll(statusIn ?? const []),
   );
 }
@@ -179,6 +187,7 @@ class SupabaseTicketRepository implements TicketRepository {
       q = q.inFilter('status', filter.statusIn!);
     }
     if (filter.priority != null) q = q.eq('priority', filter.priority!);
+    if (filter.reporter != null) q = q.eq('reporter_id', filter.reporter!);
     final term = Validators.sanitizeSearch(filter.search);
     if (term.isNotEmpty) {
       q = q.or(

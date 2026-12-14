@@ -145,6 +145,12 @@ class FakeTicketRepository implements TicketRepository {
     }
     var list = tickets.where((t) {
       if (scope == TicketScope.mine && t.reporterId != userId) return false;
+      if (filter.reporter != null && t.reporterId != filter.reporter) {
+        return false;
+      }
+      if (filter.priority != null && t.priority != filter.priority) {
+        return false;
+      }
       if (filter.status != null && t.status != filter.status) return false;
       if (filter.statusIn != null && !filter.statusIn!.contains(t.status)) {
         return false;
