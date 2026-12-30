@@ -5,17 +5,40 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../providers/tickets_provider.dart';
+import '../../widgets/common.dart';
 import '../../widgets/employee_ui.dart';
 
 /// "6. Konfirmasi Pengajuan": shown right after a ticket is created.
-class TicketSubmittedScreen extends ConsumerWidget {
-  const TicketSubmittedScreen({super.key, required this.ticketId});
+class TicketSubmittedScreen extends ConsumerStatefulWidget {
+  const TicketSubmittedScreen({
+    super.key,
+    required this.ticketId,
+    this.uploadNotice,
+  });
   final String ticketId;
+  final String? uploadNotice;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TicketSubmittedScreen> createState() =>
+      _TicketSubmittedScreenState();
+}
+
+class _TicketSubmittedScreenState extends ConsumerState<TicketSubmittedScreen> {
+  @override
+  void initState() {
+    super.initState();
+    final notice = widget.uploadNotice;
+    if (notice == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showSnack(context, notice);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final number = ref
-        .watch(ticketDetailProvider(ticketId))
+        .watch(ticketDetailProvider(widget.ticketId))
         .valueOrNull
         ?.ticket
         .ticketNumber;
@@ -102,7 +125,7 @@ class TicketSubmittedScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   TextButton(
-                    onPressed: () => context.go('/tickets/$ticketId'),
+                    onPressed: () => context.go('/tickets/${widget.ticketId}'),
                     child: const Text('Lihat detail tiket'),
                   ),
                 ],

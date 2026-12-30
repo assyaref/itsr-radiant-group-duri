@@ -123,11 +123,25 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
         }
       }
       if (!mounted) return;
+      final uploadNotice = _picked.isEmpty
+          ? null
+          : '${_picked.length} lampiran berhasil diunggah.';
       if (!user.isStaff) {
-        context.go('/tickets/$id/submitted');
-      } else {
+        context.go(
+          '/tickets/$id/submitted',
+          extra: {'uploadNotice': uploadNotice},
+        );
+      } else if (uploadNotice == null) {
         showSnack(context, 'Ticket submitted. IT Support has been notified.');
         context.go('/tickets/$id');
+      } else {
+        context.go(
+          '/tickets/$id',
+          extra: {
+            'uploadNotice':
+                'Ticket submitted. $uploadNotice IT Support has been notified.',
+          },
+        );
       }
     } catch (e) {
       if (mounted) showSnack(context, friendlyError(e), error: true);

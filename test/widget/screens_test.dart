@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:itsr_radiant/models/comment_model.dart';
 import 'package:itsr_radiant/screens/create_ticket_screen.dart';
 import 'package:itsr_radiant/screens/dashboard_screen.dart';
+import 'package:itsr_radiant/screens/employee/ticket_submitted_screen.dart';
 import 'package:itsr_radiant/screens/login_screen.dart';
 import 'package:itsr_radiant/screens/my_tickets_screen.dart';
 import 'package:itsr_radiant/screens/ticket_detail_screen.dart';
@@ -242,6 +243,24 @@ void main() {
       await t.pumpAndSettle();
 
       expect(find.text('Tidak ada lampiran.'), findsOneWidget);
+    });
+
+    testWidgets('submitted page shows the upload notice', (t) async {
+      await pumpApp(
+        t,
+        const TicketSubmittedScreen(
+          ticketId: '1',
+          uploadNotice: '1 lampiran berhasil diunggah.',
+        ),
+        auth: FakeAuthRepository(profile: user('emp1', 'employee')),
+        tickets: FakeTicketRepository(tickets: [ticket('1')]),
+        size: phone,
+      );
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining('1 lampiran berhasil diunggah'),
+        findsOneWidget,
+      );
     });
   });
 

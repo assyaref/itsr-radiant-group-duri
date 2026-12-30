@@ -29,8 +29,13 @@ const int kMaxAttachmentDisplaySize = 10 * 1024 * 1024; // 10 MiB
 /// status timeline, pill tabs (Detail · Komentar · Lampiran) and a pinned
 /// comment composer. All IT Support / reporter actions are preserved.
 class TicketDetailScreen extends ConsumerStatefulWidget {
-  const TicketDetailScreen({super.key, required this.ticketId});
+  const TicketDetailScreen({
+    super.key,
+    required this.ticketId,
+    this.uploadNotice,
+  });
   final String ticketId;
+  final String? uploadNotice;
 
   @override
   ConsumerState<TicketDetailScreen> createState() => _TicketDetailScreenState();
@@ -39,6 +44,17 @@ class TicketDetailScreen extends ConsumerStatefulWidget {
 class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
   int _tab = 0; // 0 Detail, 1 Lampiran
   bool _chatOpen = false; // floating Komentar panel
+
+  @override
+  void initState() {
+    super.initState();
+    final notice = widget.uploadNotice;
+    if (notice == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showSnack(context, notice);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

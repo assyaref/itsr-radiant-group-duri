@@ -66,6 +66,10 @@ String? appRedirect(AsyncValue<UserModel?> auth, Uri uri) {
   return null;
 }
 
+/// Reads an upload notice passed through route `extra` after ticket creation.
+String? _uploadNotice(Object? extra) =>
+    extra is Map ? extra['uploadNotice'] as String? : null;
+
 class SplashScreen extends ConsumerWidget {
   const SplashScreen({super.key});
 
@@ -143,13 +147,16 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/tickets/:id',
-            builder: (_, state) =>
-                TicketDetailScreen(ticketId: state.pathParameters['id']!),
+            builder: (_, state) => TicketDetailScreen(
+              ticketId: state.pathParameters['id']!,
+              uploadNotice: _uploadNotice(state.extra),
+            ),
             routes: [
               GoRoute(
                 path: 'submitted',
                 builder: (_, state) => TicketSubmittedScreen(
                   ticketId: state.pathParameters['id']!,
+                  uploadNotice: _uploadNotice(state.extra),
                 ),
               ),
             ],
