@@ -52,6 +52,15 @@ class Fmt {
   };
 
   static String role(String? r) => _role[r] ?? (r ?? 'Unknown');
+
+  /// Human-readable file size (e.g. "1.2 MB", "450 KB").
+  static String formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    final kb = bytes / 1024;
+    if (kb < 1024) return '${kb.toStringAsFixed(0)} KB';
+    return '${(kb / 1024).toStringAsFixed(1)} MB';
+  }
+
   static String priority(String? p) => (p == null || p.isEmpty)
       ? 'Unknown'
       : p[0].toUpperCase() + p.substring(1);

@@ -6,11 +6,15 @@ import 'package:itsr_radiant/screens/dashboard_screen.dart';
 import 'package:itsr_radiant/screens/login_screen.dart';
 import 'package:itsr_radiant/screens/my_tickets_screen.dart';
 import 'package:itsr_radiant/screens/ticket_detail_screen.dart';
+import 'package:itsr_radiant/utils/browser_files.dart';
 import 'package:itsr_radiant/utils/error_messages.dart';
 import 'package:itsr_radiant/utils/open_link.dart';
 import 'package:itsr_radiant/widgets/app_shell.dart';
 
 import '../support/fakes.dart';
+
+import 'dart:convert';
+import 'dart:typed_data';
 
 const phone = Size(390, 844);
 const desktop = Size(1440, 900);
@@ -139,6 +143,105 @@ void main() {
       await t.tap(find.byKey(const Key('submit_ticket_button')));
       await t.pumpAndSettle();
       expect(repo.calls.first, 'create:emp1:VPN is down:Network:medium');
+    });
+
+    testWidgets('review step lists every attachment before submit', (t) async {
+      debugPickedFiles = [
+        PickedFile(
+          name: 'screenshot.png',
+          mimeType: 'image/png',
+          bytes: Uint8List.fromList(
+            base64.decode(
+              'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
+              '+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+            ),
+          ),
+        ),
+        PickedFile(
+          name: 'laporan.pdf',
+          mimeType: 'application/pdf',
+          bytes: Uint8List.fromList(List<int>.generate(2048, (i) => i % 256)),
+        ),
+      ];
+      addTearDown(() => debugPickedFiles = null);
+
+      final repo = FakeTicketRepository();
+      await pumpApp(
+        t,
+        const CreateTicketScreen(),
+        auth: FakeAuthRepository(profile: user('emp1', 'employee')),
+        tickets: repo,
+        size: phone,
+      );
+
+      await t.enterText(find.byKey(const Key('subject_field')), 'VPN is down');
+      await t.enterText(
+        find.byKey(const Key('description_field')),
+        'Cannot connect since 8am',
+      );
+      await t.tap(find.byKey(const Key('category_field')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Network').last);
+      await t.pumpAndSettle();
+
+      // Step 1 (Detail) -> 2 (Lampiran, pick files) -> 3 (Kirim).
+      await t.ensureVisible(
+        find.byKey(const Key('continue_ticket_details_button')),
+      );
+      await t.tap(find.byKey(const Key('continue_ticket_details_button')));
+      await t.pumpAndSettle();
+
+      await t.tap(find.text('Ketuk untuk upload foto atau file'));
+      await t.pumpAndSettle();
+
+      await t.ensureVisible(
+        find.byKey(const Key('continue_ticket_details_button')),
+      );
+      await t.tap(find.byKey(const Key('continue_ticket_details_button')));
+      await t.pumpAndSettle();
+
+      expect(find.text('screenshot.png'), findsOneWidget);
+      expect(find.text('laporan.pdf'), findsOneWidget);
+      expect(find.textContaining('2 file'), findsOneWidget);
+      expect(find.text('2 file · 2 KB'), findsOneWidget);
+      expect(find.textContaining('diunggah bersama tiket'), findsOneWidget);
+    });
+
+    testWidgets('review step shows the empty attachment state', (t) async {
+      debugPickedFiles = null;
+      addTearDown(() => debugPickedFiles = null);
+
+      final repo = FakeTicketRepository();
+      await pumpApp(
+        t,
+        const CreateTicketScreen(),
+        auth: FakeAuthRepository(profile: user('emp1', 'employee')),
+        tickets: repo,
+        size: phone,
+      );
+
+      await t.enterText(find.byKey(const Key('subject_field')), 'VPN is down');
+      await t.enterText(
+        find.byKey(const Key('description_field')),
+        'Cannot connect since 8am',
+      );
+      await t.tap(find.byKey(const Key('category_field')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Network').last);
+      await t.pumpAndSettle();
+
+      await t.ensureVisible(
+        find.byKey(const Key('continue_ticket_details_button')),
+      );
+      await t.tap(find.byKey(const Key('continue_ticket_details_button')));
+      await t.pumpAndSettle();
+      await t.ensureVisible(
+        find.byKey(const Key('continue_ticket_details_button')),
+      );
+      await t.tap(find.byKey(const Key('continue_ticket_details_button')));
+      await t.pumpAndSettle();
+
+      expect(find.text('Tidak ada lampiran.'), findsOneWidget);
     });
   });
 

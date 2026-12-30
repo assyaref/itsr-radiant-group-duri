@@ -664,11 +664,49 @@ class _ReviewStep extends StatelessWidget {
               const SizedBox(height: 10),
               _Row(label: 'Deskripsi', value: description),
               const SizedBox(height: 10),
-              _Row(
-                label: 'Lampiran',
-                value: attachments.isEmpty
-                    ? 'Tidak ada'
-                    : '${attachments.length} file',
+              Row(
+                children: [
+                  Text(
+                    'Lampiran',
+                    style: TextStyle(color: context.ec.muted, fontSize: 13),
+                  ),
+                  const Spacer(),
+                  Text(
+                    attachments.isEmpty
+                        ? 'Tidak ada'
+                        : '${attachments.length} file · '
+                              '${Fmt.formatBytes(_totalSize(attachments))}',
+                    style: TextStyle(
+                      color: context.ec.ink,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              if (attachments.isEmpty)
+                Text(
+                  'Tidak ada lampiran.',
+                  style: TextStyle(color: context.ec.muted, fontSize: 13),
+                )
+              else
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final f in attachments) _AttachmentRow(file: f),
+                  ],
+                ),
+              const SizedBox(height: 8),
+              Text(
+                attachments.isEmpty
+                    ? 'Lampiran membantu tim IT memahami masalah Anda lebih cepat.'
+                    : 'File akan diunggah bersama tiket saat Anda menekan Kirim.',
+                style: TextStyle(
+                  color: context.ec.muted,
+                  fontSize: 11.5,
+                  height: 1.4,
+                ),
               ),
             ],
           ),
@@ -679,6 +717,71 @@ class _ReviewStep extends StatelessWidget {
           style: TextStyle(color: context.ec.muted, fontSize: 13),
         ),
       ],
+    );
+  }
+}
+
+int _totalSize(List<PickedFile> files) {
+  var total = 0;
+  for (final f in files) {
+    total += f.size;
+  }
+  return total;
+}
+
+class _AttachmentRow extends StatelessWidget {
+  const _AttachmentRow({required this.file});
+  final PickedFile file;
+
+  @override
+  Widget build(BuildContext context) {
+    final isImage = file.mimeType.startsWith('image/');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: isImage ? context.ec.blueSoft : context.ec.inset,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: isImage
+                ? Image.memory(file.bytes, fit: BoxFit.cover)
+                : Icon(
+                    Icons.insert_drive_file_outlined,
+                    color: context.ec.muted,
+                    size: 20,
+                  ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  file.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: context.ec.ink,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  Fmt.formatBytes(file.size),
+                  style: TextStyle(fontSize: 11.5, color: context.ec.muted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
